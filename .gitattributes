@@ -1,0 +1,15 @@
+* text=auto
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.v text eol=lf
+*.vh text eol=lf
+*.xdc text eol=lf
+*.coe text eol=lf
+*.zip binary
+*.xlsx binary
+*.pdf binary
+*.bmp binary
+*.png binary
+*.jpg binary
+

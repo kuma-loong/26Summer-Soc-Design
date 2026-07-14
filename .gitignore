@@ -1,3 +1,46 @@
 site/
 docs/lab2-A/
 docs/lab2-B/
+.venv/
+__pycache__/
+
+# Vivado generated files (keep source files, constraints, IP definitions and project files)
+*.jou
+*.log
+*.str
+*.pb
+*.wdb
+*.wlf
+*.vcd
+*.bit
+*.bin
+*.ltx
+*.cache/
+*.gen/
+*.hw/
+*.ip_user_files/
+*.runs/
+*.sim/
+*.srcs/
+.Xil/
+
+# Downloaded course archives are kept locally; the selected project is tracked below.
+materials/lab1/starter-kits/*.zip
+
+# Vivado IP output products. Keep the small *.xci recipes so IP can be regenerated.
+projects/**/src/rtl/ip/**/doc/
+projects/**/src/rtl/ip/**/hdl/
+projects/**/src/rtl/ip/**/misc/
+projects/**/src/rtl/ip/**/sim/
+projects/**/src/rtl/ip/**/simulation/
+projects/**/src/rtl/ip/**/synth/
+projects/**/src/rtl/ip/**/*.dcp
+projects/**/src/rtl/ip/**/*.mif
+projects/**/src/rtl/ip/**/*.veo
+projects/**/src/rtl/ip/**/*.vho
+projects/**/src/rtl/ip/**/*.xml
+projects/**/src/rtl/ip/**/*_ooc.xdc
+projects/**/src/rtl/ip/**/*_sim_netlist.v
+projects/**/src/rtl/ip/**/*_sim_netlist.vhdl
+projects/**/src/rtl/ip/**/*_stub.v
+projects/**/src/rtl/ip/**/*_stub.vhdl
