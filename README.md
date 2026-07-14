@@ -40,6 +40,19 @@ python -m venv .venv
 .venv\Scripts\mkdocs serve
 ```
 
+## Vivado 命令行
+
+本机已验证 Vivado 2023.2。仓库提供统一入口：
+
+```powershell
+.\scripts\vivado.ps1 check
+.\scripts\vivado.ps1 simulate
+.\scripts\vivado.ps1 synthesis
+.\scripts\vivado.ps1 bitstream
+```
+
+完整环境说明和 Agent 操作约定见 [`AGENTS.md`](AGENTS.md)。
+
 ## 资料来源
 
 - 课程指导书：<https://git.cs-lab.top/cslab/cpu-design>

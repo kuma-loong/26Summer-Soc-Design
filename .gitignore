@@ -23,6 +23,7 @@ __pycache__/
 *.sim/
 *.srcs/
 .Xil/
+.vivado/
 
 # Downloaded course archives are kept locally; the selected project is tracked below.
 materials/lab1/starter-kits/*.zip

@@ -2,6 +2,8 @@
 *.md text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+*.ps1 text eol=lf
+*.tcl text eol=lf
 *.v text eol=lf
 *.vh text eol=lf
 *.xdc text eol=lf
@@ -12,4 +14,3 @@
 *.bmp binary
 *.png binary
 *.jpg binary
-
