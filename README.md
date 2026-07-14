@@ -53,6 +53,8 @@ python -m venv .venv
 
 完整环境说明和 Agent 操作约定见 [`AGENTS.md`](AGENTS.md)。
 
+项目每次工作的内容、验证结果和已知问题记录在 [`HISTORY.md`](HISTORY.md)。
+
 ## 资料来源
 
 - 课程指导书：<https://git.cs-lab.top/cslab/cpu-design>

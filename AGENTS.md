@@ -52,22 +52,40 @@ $env:VIVADO_HOME = 'C:\Xilinx\Vivado\2023.2'
 
 修改 IP 时应提交 `.xci` 配置和它引用的 COE 文件。Vivado 可重新生成其余 IP 输出。
 
+每次完成工作后，先在 `HISTORY.md` 顶部追加本次工作的日期、内容、验证结果和已知问题，再创建 Git commit。
+
+### Commit 命名规范
+
+采用 Conventional Commits 格式：
+
+```text
+<type>(<scope>): <summary>
+```
+
+- `feat`：新增 CPU、外设或用户可见功能。
+- `fix`：修复 RTL、仿真、约束或脚本缺陷。
+- `docs`：只修改文档或实验记录。
+- `test`：新增或调整 testbench、测试数据和验证流程。
+- `build`：修改 Vivado、构建脚本、依赖或工具链配置。
+- `refactor`：不改变行为的代码重构。
+- `chore`：资料整理、仓库维护等杂项。
+- `revert`：撤销已有提交。
+
+`scope` 推荐使用 `lab1`、`rtl`、`sim`、`vivado`、`docs` 等简短名称；无合适 scope 时可省略。`summary` 使用简洁的祈使句，不加句号，不使用 `update files`、`fix bug` 等含糊描述。示例：
+
+```text
+feat(rtl): implement branch comparison logic
+fix(sim): correct DRAM address alignment
+build(vivado): add batch synthesis command
+docs(lab1): record baseline simulation results
+```
+
 ## 注意事项
 
 - `projects/lab1-miniRV-ego1/update_coe.tcl` 来自课程包，但其中引用了当前工程不存在的 `bram_axi` 和 `main.coe`，不要直接用于自动化。
 - 课程要求最终只提交源文件，不提交整个 Vivado 工程生成目录。
 - 修改 RTL 后至少运行 `check`；涉及功能的改动应运行 `simulate`；涉及时序或下板的改动应运行 `bitstream` 并检查时序报告。
 - 自动化不得静默升级 IP。若 Vivado 报告 IP locked/out-of-date，应先记录状态并让用户确认升级。
-
-## 已验证基线（2026-07-14）
-
-- `check`：通过；DRAM、IROM、clk_wiz_0 均未锁定。
-- `simulate -RunTime '10 us'`：通过；XSim 可自动生成 IP 并完成行为仿真。
-- `synthesis -Jobs 8`：通过；0 errors、0 critical warnings，综合许可证可正常获取。
-- `bitstream -Jobs 8`：通过；Implementation 许可证和 bitgen 可用，生成文件位于 `miniRV.runs/impl_1/miniRV_SoC.bit`。
-- 课程模板本身存在位宽、未驱动端口、存储器越界读取等 warning。除非任务明确要求修复，不要把这些基线 warning 当作脚本故障，也不要擅自修改课程模板行为。
-- 当前模板的 CPU 结果尚未连接到可观察顶层输出，综合会裁剪大量逻辑，基线实现报告甚至显示没有可放置实例。当前生成的 bitstream 只用于验证命令行工具链，不能作为 LAB1 功能完成的证据。
-- bitgen 有一条 `CFGBVS-1` warning；真正下板前应根据 EGO1 原理图/官方约束确认并在 XDC 中设置 `CFGBVS` 与 `CONFIG_VOLTAGE`，不要猜测电压值。
 
 本机用户目录下的 `C:\Users\kuma\AppData\Roaming\Xilinx\Vivado\init.tcl` 会触发 2023.2 的弃用提示。可在用户确认后将其改名为 `Vivado_init.tcl`；这不影响当前命令行功能。
 
