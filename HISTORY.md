@@ -2,6 +2,24 @@
 
 本文件按时间倒序记录仓库中的每次工作、验证结果和已知问题。稳定的 Agent 操作规范放在 `AGENTS.md`，不要混入本文件。
 
+## 2026-07-14：修复课程start测试的数码管地址回归
+
+### 工作内容
+
+- 核对四份starter kit、当前与旧版 `start.bin`、`start.dump`、golden model及提交历史，确认课程提交 `af81241` 更新了测试程序地址但漏改参考模型。
+- 将本机WSL2 `cdp-tests/golden_model/emu.c` 的Digit地址由 `0xFFFF_F000` 修正为课程当前地址 `0xFFFF_2000`。
+- 新增透明的一行补丁和 `trace-wsl.ps1 -ApplyStartAddressFix` 参数，便于重新克隆测试框架后复现，不修改CPU或测试程序。
+
+### 验证结果
+
+- 单独运行 `start`：通过；数码管从 `0x25000000` 递增到 `0x25000025`，37/37个功能点完成。
+- `trace-wsl.ps1 -IncludeStart`：45/45通过，包括44条单指令和 `start`，`TRACE_FAILED_COUNT=0`。
+
+### 已知问题
+
+- 第一次手动重编译未设置用户级Verilator的 `VERILATOR_ROOT`，因找不到 `verilated_std.sv` 失败；使用与仓库脚本一致的环境变量后重编译通过。
+- `start` 的通过依赖已披露的第三方测试框架地址补丁；上游修复后需要重新审查，不应无条件重复应用。
+
 ## 2026-07-14：完成LAB1 miniRV A/B组指令与Trace验证
 
 ### 工作内容

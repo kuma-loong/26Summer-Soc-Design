@@ -91,8 +91,10 @@ flowchart LR
 如需额外复现测试包中用于下板显示的 `start.bin`：
 
 ```powershell
-.\scripts\trace-wsl.ps1 -IncludeStart
+.\scripts\trace-wsl.ps1 -IncludeStart -ApplyStartAddressFix
 ```
+
+`-ApplyStartAddressFix` 会显式应用仓库中的一行补丁 `scripts/patches/cdp-tests-minirv-start-digit-address.patch`。它只修正课程测试框架的数码管模型地址，不修改CPU、Trace接口或测试程序。
 
 ## 4. 验证记录
 
@@ -107,10 +109,13 @@ flowchart LR
 | 2026-07-14 | 最终Vivado `check` | 通过 | part、顶层、编译顺序正常，DRAM、IROM、clk_wiz_0均未锁定 |
 | 2026-07-14 | 最终100 µs行为仿真 | 通过 | 11.4801 µs打印 `Test Passed!`；仍有测试结束附近的IROM越界读取警告 |
 | 2026-07-14 | 最终Basic Trace回归 | 44/44通过 | `TRACE_FAILED_COUNT=0`，默认明确跳过 `start` |
+| 2026-07-14 | 修正课程模型后的完整Trace | 45/45通过 | 44条单指令和 `start` 均通过；`start` 数码管从 `0x25000000` 计数至 `0x25000025` |
 | 2026-07-14 | 干净综合 | 通过但有限制 | 强制重置旧run后从当前RTL重建；0 errors、0 critical warnings、61 warnings |
 | 2026-07-14 | 实现和bitstream | 工具流程通过但不能证明CPU时序 | `write_bitstream completed successfully`；顶层无可观察CPU输出导致CPU/BRAM被裁剪，WNS/TNS为 `NA` |
 
-`start` 的失败没有被隐藏：其第一条写访存使用模板外设地址 `0xFFFF_2000`，而当前 `cdp-tests` 的参考模型只把数码管注册在 `0xFFFF_F000`，因此参考模型在进行MYCPU差分比对前就于 `golden_model/stage/MEM.c` 触发 `Memory access out of bound`。指导书中的 `start` 仿真步骤本身已被注释，并明确把它说明为下板Trace程序；它不替代44条单指令Basic Trace。未修改参考模型来制造通过结果。
+`start` 的初始失败没有被隐藏。四份课程starter kit均定义数码管地址为 `0xFFFF_2000`；当前 `start.bin` 在PC `0x0c` 的机器码 `ffff20b7` 也会产生该地址。`cdp-tests` 的旧 `start.bin` 使用 `0xFFFF_F000`，与golden model一致；课程提交 `af81241` 更新二进制为 `0xFFFF_2000` 时没有同步 `golden_model/emu.c`，且新版 `start.dump` 的机器码与地址注释互相矛盾。因此这是测试包回归，不是CPU访存地址计算错误。
+
+本机将golden model的Digit基地址从 `0xFFFF_F000` 改为 `0xFFFF_2000` 后重新编译，`start` 完成37个测试点并通过；包含44条单指令的完整回归为45/45通过。补丁以独立文件保存并由显式参数应用，避免隐藏修改或把失败伪装成通过。
 
 批处理综合还发现Vivado已完成的run可能继续引用旧源快照。`scripts/vivado/run-build.tcl` 现会在每次构建前显式 `reset_run synth_1`，bitstream构建也重置实现run，避免旧网表产生假通过。最终综合日志中不再出现修改前的乘除法或BRAM端口位宽警告。
 
@@ -120,5 +125,5 @@ flowchart LR
 - **真实实现利用率与时序**：模板顶层没有把CPU状态、访存结果或外设连接到输出，Vivado会裁剪CPU和BRAM；当前bitstream只证明工程可生成，placed利用率为0个LUT、0个寄存器、0个BRAM，时序WNS/TNS为 `NA`。在补齐可观察外设或调试通路前，不能声称CPU已通过实现时序或可在EGO1上运行。
 - **XSim IROM越界警告**：100 µs仿真通过，但测试结束附近仍报告地址 `0x7c03` 超出IROM配置深度；没有把该警告隐藏为成功。
 - **官方模板实验报告PDF**：课程材料中未包含报告模板，且仓库没有学号、姓名等信息，因此没有伪造PDF；本文件保存可复核的技术记录。
-- **`start.bin`仿真**：因上述课程测试包内部外设地址不一致而失败，保留失败事实并暂时跳过；44条Basic Trace单指令测试不受影响。
+- **第三方测试框架补丁**：`start` 通过依赖已披露的Digit地址补丁；上游 `cdp-tests` 若修复或改变相关代码，应先重新审查补丁，不能盲目重复应用。
 - **例外与中断选做内容**：不属于实验一当前必做范围，暂不实现。

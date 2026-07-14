@@ -1,11 +1,13 @@
 [CmdletBinding()]
 param(
-    [switch]$IncludeStart
+    [switch]$IncludeStart,
+    [switch]$ApplyStartAddressFix
 )
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $includeStartValue = if ($IncludeStart) { '1' } else { '0' }
+$applyStartAddressFixValue = if ($ApplyStartAddressFix) { '1' } else { '0' }
 
 $bash = @'
 set -euo pipefail
@@ -26,6 +28,20 @@ fi
 if [ ! -f "$trace/Makefile" ]; then
     echo "ERROR: 未找到 $trace；请先克隆 miniRV 分支的 cdp-tests。" >&2
     exit 2
+fi
+
+if [ "$APPLY_START_ADDRESS_FIX" = "1" ]; then
+    emu="$trace/golden_model/emu.c"
+    patch="$repo/scripts/patches/cdp-tests-minirv-start-digit-address.patch"
+    if grep -q 'register_peripheral("Digit", 0xFFFFF000' "$emu"; then
+        git -C "$trace" apply "$patch"
+        echo "Applied cdp-tests start.bin Digit address fix: 0xFFFFF000 -> 0xFFFF2000"
+    elif grep -q 'register_peripheral("Digit", 0xFFFF2000' "$emu"; then
+        echo "cdp-tests start.bin Digit address fix is already applied."
+    else
+        echo "ERROR: cdp-tests Digit address line is neither the known original nor fixed form." >&2
+        exit 2
+    fi
 fi
 
 cp "$rtl"/*.v "$rtl"/*.vh "$trace/mySoC/"
@@ -69,7 +85,7 @@ echo "TRACE_RESULT=PASS"
 
 Push-Location $repoRoot
 try {
-    & wsl.exe -e env "INCLUDE_START=$includeStartValue" bash -lc $bash
+    & wsl.exe -e env "INCLUDE_START=$includeStartValue" "APPLY_START_ADDRESS_FIX=$applyStartAddressFixValue" bash -lc $bash
     exit $LASTEXITCODE
 }
 finally {

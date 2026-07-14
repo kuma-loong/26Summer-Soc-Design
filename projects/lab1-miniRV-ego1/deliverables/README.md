@@ -13,6 +13,6 @@
 .\scripts\vivado.ps1 simulate -SimulationTop 'mul_div_tb' -RunTime '10 us'
 ```
 
-最终Basic Trace回归为44/44通过。Vivado可完成行为仿真、综合、实现和bitstream生成，但模板顶层会裁剪未连接到可观察输出的CPU与存储器，因此当前bitstream不作为真实下板功能或时序通过证据；详细限制已记录在上述实现记录中。
+最终Basic Trace回归为44/44通过；显式修正课程golden model的数码管地址回归后，包含 `start` 的完整回归为45/45通过。Vivado可完成行为仿真、综合、实现和bitstream生成，但模板顶层会裁剪未连接到可观察输出的CPU与存储器，因此当前bitstream不作为真实下板功能或时序通过证据；详细限制已记录在上述实现记录中。
 
 没有提交Vivado生成目录、DCP、网表、bitstream或仿真波形。官方实验报告模板和学生身份信息不在仓库中，因此未生成或伪造最终PDF。
