@@ -34,6 +34,9 @@ $env:VIVADO_HOME = 'C:\Xilinx\Vivado\2023.2'
 # 指定仿真时长
 .\scripts\vivado.ps1 simulate -RunTime '100 us'
 
+# 运行指定的仿真顶层
+.\scripts\vivado.ps1 simulate -SimulationTop 'mul_div_tb' -RunTime '10 us'
+
 # 运行综合
 .\scripts\vivado.ps1 synthesis -Jobs 8
 

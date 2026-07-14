@@ -6,8 +6,8 @@ module soc_simple_tb();
 
     reg         clk  = 1;
     reg         rstn = 0;
-    reg  [23:0] switch = 24'h123456;
-    wire [23:0] led;
+    reg  [15:0] switch = 16'h3456;
+    wire [15:0] led;
     wire [ 7:0] dig_en;
     wire [ 7:0] dig_seg;
     wire        tx;

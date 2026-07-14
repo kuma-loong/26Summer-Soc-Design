@@ -42,12 +42,14 @@ proc run_and_check {run_name jobs extra_args} {
     }
 }
 
-set synth_status [get_property STATUS [get_runs synth_1]]
-if {![string match "*Complete*" $synth_status]} {
-    run_and_check synth_1 $jobs {}
-}
+# A completed Vivado run can still point at a stale in-memory source snapshot
+# after the project has been moved or edited outside the GUI.  Reset the run so
+# every batch build is derived from the source files currently on disk.
+reset_run synth_1
+run_and_check synth_1 $jobs {}
 
 if {$target eq "bitstream"} {
+    reset_run impl_1
     run_and_check impl_1 $jobs {-to_step write_bitstream}
     foreach bit_file [glob -nocomplain [file join [get_property DIRECTORY [current_project]] *.runs impl_1 *.bit]] {
         puts "BITSTREAM=[file normalize $bit_file]"

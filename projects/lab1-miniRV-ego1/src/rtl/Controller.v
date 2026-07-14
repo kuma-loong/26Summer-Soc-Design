@@ -6,112 +6,178 @@ module Controller (
     input  wire [ 6:0]  opcode,
     input  wire [ 2:0]  funct3,
     input  wire [ 6:0]  funct7,
-    output wire [ 1:0]  npc_op,
-    output wire [ 2:0]  sext_op,
-    output wire         alua_sel,
-    output wire         alub_sel,
-    output wire [ 4:0]  alu_op,
-    output wire         is_mul,
-    output wire         is_div,
-    output wire [ 2:0]  ram_r_op,
-    output wire [ 3:0]  ram_w_op,
-    output wire         rf_we,
-    output wire [ 1:0]  rf_wsel
+    output reg  [ 1:0]  npc_op,
+    output reg  [ 2:0]  sext_op,
+    output reg          alua_sel,
+    output reg          alub_sel,
+    output reg  [ 4:0]  alu_op,
+    output reg          is_mul,
+    output reg          is_div,
+    output reg  [ 2:0]  ram_r_op,
+    output reg  [ 3:0]  ram_w_op,
+    output reg          rf_we,
+    output reg  [ 1:0]  rf_wsel
 );
 
-    wire ADDI  = (opcode == 7'b0010011) && (funct3 == 3'b000);
-    wire ORI   = (opcode == 7'b0010011) && (funct3 == 3'b110);
-    wire SLLI  = (opcode == 7'b0010011) && (funct3 == 3'b001) && (funct7 == 7'b0000000);
-    wire LW    = (opcode == 7'b0000011) && (funct3 == 3'b010);
-    wire BEQ   = (opcode == 7'b1100011) && (funct3 == 3'b000);
-    wire BNE   = (opcode == 7'b1100011) && (funct3 == 3'b001);
-    wire LUI   = (opcode == 7'b0110111);
-    wire JAL   = (opcode == 7'b1101111);
- 
-    // npc_op
-    wire NPC_OP_BRA = BEQ | BNE;
-    wire NPC_OP_JMP = JAL;
-    wire NPC_OP_PC4 = !NPC_OP_BRA & !NPC_OP_JMP;
-    
-    // rf_we
-    wire RF_OP_WE = ADDI | ORI | SLLI | LW | LUI | JAL;
-    
-    // rf_wsel
-    wire WB_OP_ALU = ADDI | ORI | SLLI;
-    wire WB_OP_RAM = LW;
-    wire WB_OP_PC4 = JAL;
-    wire WB_OP_EXT = LUI;
-    
-    // sext_op
-    wire EXT_OP_I = ADDI | ORI | SLLI | LW;
-    wire EXT_OP_B = BEQ | BNE;
-    wire EXT_OP_U = LUI;
-    wire EXT_OP_J = JAL;
-    
-    // alu_op
-    wire ALU_OP_ADD   = ADDI | LW;
-    wire ALU_OP_OR    = ORI;
-    wire ALU_OP_SLL   = SLLI;
-    wire ALU_OP_EQ    = BEQ;
-    wire ALU_OP_NE    = BNE;
-    
-    // alua_sel
-    wire ALU_A_SEL_RS1 = ADDI | ORI | SLLI | LW | BEQ | BNE | JAL;
-    wire ALU_A_SEL_PC  = 1'b0;
-                        
-    // alub_sel
-    wire ALU_B_SEL_RS2 = BEQ | BNE;
-    wire ALU_B_SEL_EXT = ADDI | ORI | SLLI | LW | JAL;
-        
-    // ram_r_op
-    wire RAM_EXT_B  = 1'b0;
-    wire RAM_EXT_BU = 1'b0;
-    wire RAM_EXT_H  = 1'b0;
-    wire RAM_EXT_HU = 1'b0;
-    wire RAM_EXT_W  = LW;
+    always @(*) begin
+        npc_op   = `NPC_PC4;
+        sext_op  = `EXT_I;
+        alua_sel = `ALU_A_RS1;
+        alub_sel = `ALU_B_RS2;
+        alu_op   = `ALU_ADD;
+        is_mul   = 1'b0;
+        is_div   = 1'b0;
+        ram_r_op = `RAM_EXT_N;
+        ram_w_op = `RAM_WE_N;
+        rf_we    = 1'b0;
+        rf_wsel  = `WB_ALU;
 
-    // ram_w_op
-    wire RAM_W_B  = 1'b0;
-    wire RAM_W_H  = 1'b0;
-    wire RAM_W_W  = 1'b0;
-    
-    assign npc_op = {2{NPC_OP_PC4}} & `NPC_PC4
-                  | {2{NPC_OP_BRA}} & `NPC_BRA
-                  | {2{NPC_OP_JMP}} & `NPC_JMP;
+        case (opcode)
+            7'b0110011: begin                         // R type and M extension
+                case (funct7)
+                    7'b0000000: begin
+                        case (funct3)
+                            3'b000: begin alu_op = `ALU_ADD;  rf_we = 1'b1; end
+                            3'b001: begin alu_op = `ALU_SLL;  rf_we = 1'b1; end
+                            3'b010: begin alu_op = `ALU_SLT;  rf_we = 1'b1; end
+                            3'b011: begin alu_op = `ALU_SLTU; rf_we = 1'b1; end
+                            3'b100: begin alu_op = `ALU_XOR;  rf_we = 1'b1; end
+                            3'b101: begin alu_op = `ALU_SRL;  rf_we = 1'b1; end
+                            3'b110: begin alu_op = `ALU_OR;   rf_we = 1'b1; end
+                            3'b111: begin alu_op = `ALU_AND;  rf_we = 1'b1; end
+                            default: begin alu_op = `ALU_ADD; rf_we = 1'b0; end
+                        endcase
+                    end
+                    7'b0100000: begin
+                        case (funct3)
+                            3'b000: begin alu_op = `ALU_SUB; rf_we = 1'b1; end
+                            3'b101: begin alu_op = `ALU_SRA; rf_we = 1'b1; end
+                            default: begin alu_op = `ALU_ADD; rf_we = 1'b0; end
+                        endcase
+                    end
+                    7'b0000001: begin
+                        case (funct3)
+                            3'b000: begin alu_op = `ALU_MUL;   is_mul = 1'b1; rf_we = 1'b1; end
+                            3'b001: begin alu_op = `ALU_MULH;  is_mul = 1'b1; rf_we = 1'b1; end
+                            3'b011: begin alu_op = `ALU_MULHU; is_mul = 1'b1; rf_we = 1'b1; end
+                            3'b100: begin alu_op = `ALU_DIV;   is_div = 1'b1; rf_we = 1'b1; end
+                            3'b101: begin alu_op = `ALU_DIVU;  is_div = 1'b1; rf_we = 1'b1; end
+                            3'b110: begin alu_op = `ALU_REM;   is_div = 1'b1; rf_we = 1'b1; end
+                            3'b111: begin alu_op = `ALU_REMU;  is_div = 1'b1; rf_we = 1'b1; end
+                            default: begin alu_op = `ALU_ADD; rf_we = 1'b0; end
+                        endcase
+                    end
+                    default: begin
+                        alu_op = `ALU_ADD;
+                        rf_we  = 1'b0;
+                    end
+                endcase
+            end
 
-    assign rf_we = RF_OP_WE;
+            7'b0010011: begin                         // I-type ALU
+                sext_op  = `EXT_I;
+                alub_sel = `ALU_B_EXT;
+                case (funct3)
+                    3'b000: begin alu_op = `ALU_ADD;  rf_we = 1'b1; end // addi
+                    3'b010: begin alu_op = `ALU_SLT;  rf_we = 1'b1; end // slti
+                    3'b011: begin alu_op = `ALU_SLTU; rf_we = 1'b1; end // sltiu
+                    3'b100: begin alu_op = `ALU_XOR;  rf_we = 1'b1; end // xori
+                    3'b110: begin alu_op = `ALU_OR;   rf_we = 1'b1; end // ori
+                    3'b111: begin alu_op = `ALU_AND;  rf_we = 1'b1; end // andi
+                    3'b001: begin
+                        alu_op = `ALU_SLL;
+                        rf_we  = (funct7 == 7'b0000000);
+                    end
+                    3'b101: begin
+                        case (funct7)
+                            7'b0000000: begin alu_op = `ALU_SRL; rf_we = 1'b1; end
+                            7'b0100000: begin alu_op = `ALU_SRA; rf_we = 1'b1; end
+                            default: begin alu_op = `ALU_ADD; rf_we = 1'b0; end
+                        endcase
+                    end
+                    default: begin alu_op = `ALU_ADD; rf_we = 1'b0; end
+                endcase
+            end
 
-    assign rf_wsel = {2{WB_OP_ALU}} & `WB_ALU
-                   | {2{WB_OP_RAM}} & `WB_RAM
-                   | {2{WB_OP_PC4}} & `WB_PC4
-                   | {2{WB_OP_EXT}} & `WB_EXT;
+            7'b0000011: begin                         // Load
+                sext_op  = `EXT_I;
+                alub_sel = `ALU_B_EXT;
+                alu_op   = `ALU_ADD;
+                rf_wsel  = `WB_RAM;
+                case (funct3)
+                    3'b000: begin ram_r_op = `RAM_EXT_B;  rf_we = 1'b1; end
+                    3'b001: begin ram_r_op = `RAM_EXT_H;  rf_we = 1'b1; end
+                    3'b010: begin ram_r_op = `RAM_EXT_W;  rf_we = 1'b1; end
+                    3'b100: begin ram_r_op = `RAM_EXT_BU; rf_we = 1'b1; end
+                    3'b101: begin ram_r_op = `RAM_EXT_HU; rf_we = 1'b1; end
+                    default: begin ram_r_op = `RAM_EXT_N; rf_we = 1'b0; end
+                endcase
+            end
 
-    assign sext_op = {3{EXT_OP_I}} & `EXT_I
-                   | {3{EXT_OP_B}} & `EXT_B
-                   | {3{EXT_OP_U}} & `EXT_U
-                   | {3{EXT_OP_J}} & `EXT_J;
-                   
-    assign alu_op = {5{ALU_OP_ADD  }} & `ALU_ADD
-                  | {5{ALU_OP_OR   }} & `ALU_OR
-                  | {5{ALU_OP_SLL  }} & `ALU_SLL
-                  | {5{ALU_OP_EQ   }} & `ALU_EQ
-                  | {5{ALU_OP_NE   }} & `ALU_NE;
+            7'b0100011: begin                         // Store
+                sext_op  = `EXT_S;
+                alub_sel = `ALU_B_EXT;
+                alu_op   = `ALU_ADD;
+                case (funct3)
+                    3'b000: ram_w_op = `RAM_WE_B;
+                    3'b001: ram_w_op = `RAM_WE_H;
+                    3'b010: ram_w_op = `RAM_WE_W;
+                    default: ram_w_op = `RAM_WE_N;
+                endcase
+            end
 
-    assign alua_sel = ALU_A_SEL_PC & `ALU_A_PC | ALU_A_SEL_RS1 & `ALU_A_RS1;
+            7'b1100011: begin                         // Conditional branch
+                sext_op  = `EXT_B;
+                alub_sel = `ALU_B_RS2;
+                case (funct3)
+                    3'b000: begin npc_op = `NPC_BRA; alu_op = `ALU_EQ;   end
+                    3'b001: begin npc_op = `NPC_BRA; alu_op = `ALU_NE;   end
+                    3'b100: begin npc_op = `NPC_BRA; alu_op = `ALU_SLT;  end
+                    3'b101: begin npc_op = `NPC_BRA; alu_op = `ALU_GE;   end
+                    3'b110: begin npc_op = `NPC_BRA; alu_op = `ALU_SLTU; end
+                    3'b111: begin npc_op = `NPC_BRA; alu_op = `ALU_GEU;  end
+                    default: begin npc_op = `NPC_PC4; alu_op = `ALU_ADD; end
+                endcase
+            end
 
-    assign alub_sel = ALU_B_SEL_RS2 & `ALU_B_RS2 | ALU_B_SEL_EXT & `ALU_B_EXT;
-  
-    assign ram_r_op = {3{RAM_EXT_B }} & `RAM_EXT_B
-                    | {3{RAM_EXT_BU}} & `RAM_EXT_BU
-                    | {3{RAM_EXT_H }} & `RAM_EXT_H
-                    | {3{RAM_EXT_HU}} & `RAM_EXT_HU
-                    | {3{RAM_EXT_W }} & `RAM_EXT_W;
+            7'b0110111: begin                         // lui
+                sext_op = `EXT_U;
+                rf_we   = 1'b1;
+                rf_wsel = `WB_EXT;
+            end
 
-    assign ram_w_op = {4{RAM_W_B}} & `RAM_WE_B
-                    | {4{RAM_W_H}} & `RAM_WE_H
-                    | {4{RAM_W_W}} & `RAM_WE_W;
+            7'b0010111: begin                         // auipc
+                sext_op  = `EXT_U;
+                alua_sel = `ALU_A_PC;
+                alub_sel = `ALU_B_EXT;
+                alu_op   = `ALU_ADD;
+                rf_we    = 1'b1;
+                rf_wsel  = `WB_ALU;
+            end
 
-    assign is_mul = 1'b0;
-    assign is_div = 1'b0;
+            7'b1101111: begin                         // jal
+                npc_op  = `NPC_JMP;
+                sext_op = `EXT_J;
+                rf_we   = 1'b1;
+                rf_wsel = `WB_PC4;
+            end
+
+            7'b1100111: begin                         // jalr
+                if (funct3 == 3'b000) begin
+                    npc_op   = `NPC_JALR;
+                    sext_op  = `EXT_I;
+                    alub_sel = `ALU_B_EXT;
+                    alu_op   = `ALU_ADD;
+                    rf_we    = 1'b1;
+                    rf_wsel  = `WB_PC4;
+                end
+            end
+
+            default: begin
+                npc_op = `NPC_PC4;
+                rf_we  = 1'b0;
+            end
+        endcase
+    end
 
 endmodule

@@ -18,7 +18,7 @@ module Inst_ROM (
 
     IROM U_irom (
         .clka   (cpu_clk),
-        .addra  (inst_addr[31:2]),
+        .addra  (inst_addr[15:2]),
         .douta  (inst_out)
     );
 

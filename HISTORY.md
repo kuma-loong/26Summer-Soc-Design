@@ -2,6 +2,36 @@
 
 本文件按时间倒序记录仓库中的每次工作、验证结果和已知问题。稳定的 Agent 操作规范放在 `AGENTS.md`，不要混入本文件。
 
+## 2026-07-14：完成LAB1 miniRV A/B组指令与Trace验证
+
+### 工作内容
+
+- 在 `feat/lab1-minirv-ab` 分支完成模板、A组和B组共44条miniRV指令，包括7条M扩展指令。
+- 补齐译码、立即数、跳转/分支、访存字节使能与加载扩展，并实现JALR目标对齐和未对齐访存抑制。
+- 使用自写Radix-2 Booth迭代乘法器和恢复余数迭代除法器；数据运算未使用 `*`、`/`、`%` 或乘除IP。
+- 在WSL2 Ubuntu 24.04中以用户级方式部署Verilator 5.020和课程 `cdp-tests` miniRV分支，新增可复现的Trace脚本。
+- 生成44条指令的完整数据通路/控制信号工作簿，并新增实验实现、验证和未完成项记录。
+- 将乘除法专项testbench加入Vivado仿真文件集，修正testbench及BRAM接口位宽。
+- 修复批处理构建可能复用旧Vivado run快照的问题，综合和bitstream构建现在会显式重置run。
+
+### 验证结果
+
+- `scripts/trace-wsl.ps1`：44/44条Basic Trace通过，`TRACE_FAILED_COUNT=0`。
+- 乘除法专项testbench：Verilator与XSim均11/11通过，覆盖有/无符号乘除、高位乘积、余数、除零和 `INT_MIN / -1`。
+- Vivado `check`：通过；器件、顶层、编译顺序正常，3个IP均未锁定。
+- Vivado 100 µs行为仿真：通过，11.4801 µs打印 `Test Passed!`。
+- 强制干净综合：通过，0 errors、0 critical warnings；确认从当前RTL重新生成网表。
+- 实现与bitstream：`write_bitstream completed successfully`，生成物由Git忽略。
+
+### 已知问题与跳过项
+
+- 按任务约定未执行EGO1实际下板验证。
+- 模板顶层没有把CPU状态连接到可观察输出，Vivado裁剪全部CPU/BRAM逻辑；placed报告为0 LUT、0寄存器、0 BRAM，WNS/TNS为 `NA`。因此bitstream只证明工具流程成功，不能证明真实CPU时序或下板功能。
+- XSim通过后仍在测试结束附近报告IROM地址 `0x7c03` 越界读取。
+- `start.bin` 使用的 `0xFFFF_2000` 数码管地址与课程参考模型注册的 `0xFFFF_F000` 不一致，参考C模型在差分前越界失败；没有修改golden model伪造通过。44条单指令Trace不受影响。
+- 课程材料缺少官方报告模板和学生身份信息，未伪造最终PDF；技术报告保存在 `docs/lab1/14-implementation-record.md`。
+- 例外与中断为指导书标注的选做内容，本次未实现。
+
 ## 2026-07-14：拆分工作记录与 Agent 规范
 
 ### 工作内容
@@ -74,4 +104,3 @@
 - 10 个下载文件均通过 SHA-256 校验。
 - 四个课程 ZIP 均可正常读取。
 - miniRV EGO1 Vivado 工程入口为 `projects/lab1-miniRV-ego1/miniRV.xpr`。
-

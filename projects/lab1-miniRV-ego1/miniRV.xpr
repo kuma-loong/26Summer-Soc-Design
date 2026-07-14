@@ -247,6 +247,11 @@
           <Attr Name="UsedIn" Val="simulation"/>
         </FileInfo>
       </File>
+      <File Path="$PPRDIR/src/sim/mul_div_tb.v">
+        <FileInfo>
+          <Attr Name="UsedIn" Val="simulation"/>
+        </FileInfo>
+      </File>
       <File Path="$PPRDIR/src/sim/ddr3_model_parameters.vh">
         <FileInfo>
           <Attr Name="AutoDisabled" Val="1"/>

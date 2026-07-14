@@ -70,7 +70,9 @@ module cpu_core(
     wire [ 3:0] da_wen;
     wire [31:0] da_wdata;
     wire [31:0] ram_ext;
+    wire        is_mem_op;
     wire        is_ld_st;
+    wire        mem_misaligned;
     reg         ld_st_flag;
     wire        ld_st_done;         // 访存完成的标志位信号
 
@@ -90,6 +92,7 @@ module cpu_core(
         .op         (npc_op),
         .pc         (pc),
         .offset     (ext),
+        .target     (alu_c),
         .br         (br),
         .npc        (npc),
         .pc4        (pc4)
@@ -145,7 +148,9 @@ module cpu_core(
     );
     
     // 遇到访存指令时, 拉高ld_st_flag标志位，表示正在执行访存指令
-    assign is_ld_st = (ram_rop != `RAM_EXT_N) | (ram_wop != `RAM_WE_N);
+    assign is_mem_op      = (ram_rop != `RAM_EXT_N) | (ram_wop != `RAM_WE_N);
+    assign is_ld_st       = is_mem_op & ((|da_ren) | (|da_wen));
+    assign mem_misaligned = is_mem_op & !is_ld_st;
     always @(posedge cpu_clk or posedge cpu_rst) begin
         if      (cpu_rst)    ld_st_flag <= 1'b0;
         else if (is_ld_st)   ld_st_flag <= 1'b1;
@@ -189,7 +194,7 @@ module cpu_core(
         .da_addr    (da_addr),
 
         .ram_wop    (ram_wop),
-        .ram_wdata  (32'h0),
+        .ram_wdata  (rf_rd2),
         .da_wen     (da_wen),
         .da_wdata   (da_wdata)
     );
@@ -222,7 +227,7 @@ module cpu_core(
     /***************************** WB *****************************/
     assign rf_we1 = ld_st_flag   & daccess_rvalid |                 // Load指令在读取到数据时写回
                     mul_div_flag & !mul_div_busy  |                 // 乘除法指令在运算完成时写回
-                    ifetch_valid & rf_we & !is_ld_st & !is_mul_div; // 其他指令在取到指令时写回
+                    ifetch_valid & rf_we & !is_ld_st & !is_mul_div & !mem_misaligned;
 
     assign rf_wR  = ld_st_flag | mul_div_flag ? rf_wR_r : inst[11:7];
 

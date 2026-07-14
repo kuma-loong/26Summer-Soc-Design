@@ -10,7 +10,9 @@ param(
     [ValidateRange(1, 64)]
     [int]$Jobs = [Math]::Min([Environment]::ProcessorCount, 16),
 
-    [string]$RunTime = '10 us'
+    [string]$RunTime = '10 us',
+
+    [string]$SimulationTop
 )
 
 $ErrorActionPreference = 'Stop'
@@ -79,7 +81,7 @@ switch ($Action) {
         if ($normalizedRunTime -notmatch '^\d+(\.\d+)?(fs|ps|ns|us|ms|s)$') {
             throw "无效的仿真时长: $RunTime（示例：10 us、100ns）"
         }
-        $tclArgs = @($Project, $normalizedRunTime)
+        $tclArgs = @($Project, $normalizedRunTime, $SimulationTop)
     }
     'synthesis' {
         $tcl = Join-Path $tclRoot 'run-build.tcl'

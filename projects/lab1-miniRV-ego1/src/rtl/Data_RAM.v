@@ -22,7 +22,7 @@ module Data_RAM (
 
     DRAM U_dram (
         .clka   (cpu_clk),
-        .addra  (data_addr[31:2]),
+        .addra  (data_addr[16:2]),
         .douta  (data_rdata),
         .wea    (data_wen),
         .dina   (data_wdata)

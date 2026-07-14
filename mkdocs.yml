@@ -92,6 +92,7 @@ nav:
       - 单周期CPU性能分析: lab1/11-performance.md
       # - 例外与中断 (选): lab1/13-trap.md
     - 实验步骤: lab1/12-step.md
+    - 实现与验证记录: lab1/14-implementation-record.md
     - 附录:
       - A. Verilog宏定义的使用: lab1/A-macro.md
       - B. 引脚约束文件: lab1/B-constr.md
