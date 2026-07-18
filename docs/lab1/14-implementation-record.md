@@ -20,6 +20,12 @@
 python .\scripts\generate-lab1-tables.py
 ```
 
+专用于A组作业提交的干净版本保存在 [datapath-control-miniRV-group-A-submission.xlsx](../../projects/lab1-miniRV-ego1/deliverables/datapath-control-miniRV-group-A-submission.xlsx)。该文件仅包含A组18条指令的两张模板工作表，可用以下命令重新生成：
+
+```powershell
+python .\scripts\generate-lab1-group-a-submission.py
+```
+
 完整数据通路关系如下。实线表示主要数据路径，虚线表示控制或完成握手。
 
 ```mermaid
