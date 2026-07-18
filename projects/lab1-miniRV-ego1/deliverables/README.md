@@ -4,6 +4,7 @@
 
 - `datapath-control-miniRV-complete.xlsx`：基于课程模板补全的44条miniRV指令分组、完整数据通路表和控制信号表。
 - `datapath-control-miniRV-group-A-submission.xlsx`：严格按课程模板样式拆分的A组18条指令提交版，仅保留数据通路表和控制信号取值表。
+- `datapath-control-miniRV-group-B-submission.xlsx`：与A组提交版格式一致的B组18条指令提交版，包含乘除法及 `is_mul`、`is_div` 控制信号。
 - 实现、验证环境、测试结果和未完成项见 `docs/lab1/14-implementation-record.md`。
 - 单周期CPU RTL位于 `src/rtl/`，乘除法专项testbench位于 `src/sim/mul_div_tb.v`。
 - 现有乘除法演示程序为 `src/coe/mul_div_test.asm` 和 `src/coe/mul_div_test.coe`。
