@@ -2,6 +2,23 @@
 
 本文件按时间倒序记录仓库中的每次工作、验证结果和已知问题。稳定的 Agent 操作规范放在 `AGENTS.md`，不要混入本文件。
 
+## 2026-07-18：安装项目级 XLSX skill
+
+### 工作内容
+
+- 从 `anthropics/skills` 的 `skills/xlsx` 安装完整 skill 到 `.codex/skills/xlsx`，包含 `SKILL.md`、许可证、工作簿重算脚本和 Office 校验资源。
+- 将 skill 保存在仓库内，使其仅随当前项目使用和版本控制，不修改用户全局 skill 目录。
+
+### 验证结果
+
+- 使用本机 Codex 的 `debug prompt-input` 检查项目上下文，确认 `xlsx` 已被自动发现，来源为当前仓库的 `.codex/skills/xlsx/SKILL.md`。
+- GitHub 直连下载成功，未使用本地 `7897` 端口代理。
+
+### 已知问题
+
+- skill 要到新的 Codex 会话或后续轮次才会出现在可用 skill 列表中；当前正在执行的会话不会回溯加载新安装内容。
+- 本次仅安装 Agent skill，未修改硬件工程，因此未运行 Vivado 检查或仿真。
+
 ## 2026-07-14：修复课程start测试的数码管地址回归
 
 ### 工作内容
