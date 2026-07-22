@@ -39,7 +39,7 @@ module divider #(
         end
     end
 
-    always @(posedge clk or posedge rst) begin
+    always @(posedge clk) begin
         if (rst) begin
             z              <= {WIDTH{1'b0}};
             r              <= {WIDTH{1'b0}};

@@ -32,7 +32,7 @@ module multiplier #(
         endcase
     end
 
-    always @(posedge clk or posedge rst) begin
+    always @(posedge clk) begin
         if (rst) begin
             z             <= {OUTPUT_WIDTH{1'b0}};
             busy          <= 1'b0;

@@ -20,7 +20,7 @@ module miniRV_SoC(
 `else
     wire pll_clk1;
     wire pll_lock;
-    wire sys_clk = pll_lock & pll_clk1;
+    wire sys_clk = pll_clk1;
     reg  sys_rst;
     always @(posedge fpga_clk) sys_rst <= !fpga_rst | !pll_lock;
 
@@ -31,9 +31,20 @@ module miniRV_SoC(
     );
 `endif
 
+    wire [31:0] cpu_debug_pc;
+
     cpu_top U_cpu (
         .cpu_clk        (sys_clk),
-        .cpu_rst        (sys_rst)
+        .cpu_rst        (sys_rst),
+        .debug_pc       (cpu_debug_pc)
     );
+
+    // Minimal lab-A board observability; full memory-mapped peripherals are
+    // implemented on the lab-B branch.
+    assign led      = cpu_debug_pc[17:2];
+    assign dig_en   = 8'h00;
+    assign dig_seg  = 8'h00;
+    assign dig_seg1 = 8'h00;
+    assign tx       = 1'b1;
 
 endmodule

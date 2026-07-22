@@ -4,7 +4,8 @@
 
 module cpu_top(
     input  wire         cpu_clk,
-    input  wire         cpu_rst        // high active
+    input  wire         cpu_rst,       // high active
+    output wire [31:0]  debug_pc
 );
 
     wire        cpu2ic_rreq;
@@ -19,6 +20,12 @@ module cpu_top(
     wire [ 3:0] cpu2dc_wen;
     wire [31:0] cpu2dc_wdata;
     wire        dc2cpu_wresp;
+
+    // Lab-A board observability.  Lab B replaces this simple PC display with
+    // memory-mapped peripherals, but keeping the PC visible here also ensures
+    // implementation timing is measured on the actual CPU rather than an
+    // optimized-away shell.
+    assign debug_pc = cpu2ic_addr;
 
     cpu_core U_core (
         .cpu_clk        (cpu_clk),

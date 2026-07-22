@@ -2,6 +2,10 @@
 
 `include "defines.vh"
 
+// Five-stage (IF/ID/EX/MEM/WB) in-order miniRV core.
+// Branches are statically predicted not-taken and resolved in EX.  The EX
+// stage forwards results from MEM/WB, while memory and iterative M-extension
+// operations stall the younger pipeline until their response is available.
 module cpu_core(
     input  wire         cpu_rst,
     input  wire         cpu_clk,
@@ -11,7 +15,7 @@ module cpu_core(
     output wire [31:0]  ifetch_addr  /* verilator public */ ,
     input  wire         ifetch_valid /* verilator public */ ,
     input  wire [31:0]  ifetch_inst,
-    
+
     // Data Access Interface
     output reg  [ 3:0]  daccess_ren,
     output reg  [31:0]  daccess_addr,
@@ -22,257 +26,377 @@ module cpu_core(
     input  wire         daccess_wresp
 );
 
-    // PC and NPC
-    wire [31:0] pc;
-    wire [31:0] npc;
-    wire [31:0] pc4;
-    wire [31:0] inst;
-
-    // Controller
-    wire [ 1:0] npc_op;
-    wire [ 1:0] rf_wsel;
-    wire [ 2:0] sext_op;
-    wire [ 4:0] alu_op;
-    wire        alua_sel;
-    wire        alub_sel;
-    wire [ 2:0] ram_rop;
-    reg  [ 2:0] ram_rop_r;
-    wire [ 3:0] ram_wop;
-    wire        is_mul;
-    wire        is_div;
-    wire        is_mul_div;
-    reg         mul_div_flag;       // 乘除法运算的标志位信号
-
-    // Register File
-    wire [31:0] rf_rd1;
-    wire [31:0] rf_rd2;
-    wire [31:0] rf_rd3;
-    wire        rf_we;
-    wire        rf_we1;
-    reg  [ 4:0] rf_wR_r;
-    wire [ 4:0] rf_wR;
-    reg  [31:0] rf_wD;
-
-    // Signed Extension
-    wire [31:0] ext;
-
-    // ALU
-    wire [31:0] alu_a;
-    wire [31:0] alu_b;
-    wire [31:0] alu_c;
-    reg  [31:0] alu_c_r;
-    wire        br;
-    wire        mul_div_busy;
-    
-    // Memory Access
-    wire [ 3:0] da_ren;
-    wire [31:0] da_addr;
-    wire [ 3:0] da_wen;
-    wire [31:0] da_wdata;
-    wire [31:0] ram_ext;
-    wire        is_mem_op;
-    wire        is_ld_st;
-    wire        mem_misaligned;
-    reg         ld_st_flag;
-    wire        ld_st_done;         // 访存完成的标志位信号
-
-    wire        inst_finished;      // 指令执行完成的标志位信号
-    reg         inst_finished_r;
-
     /***************************** IF *****************************/
-    reg rst_r;
+    reg         rst_r;
+    reg  [31:0] fetch_pc;
+    reg  [31:0] request_pc;
+
     wire first_req = rst_r & !cpu_rst;
     always @(posedge cpu_clk) rst_r <= cpu_rst;
 
-    // 复位信号发生边沿变化时首次取指; 当前指令执行完毕后取下一条指令
-    assign ifetch_req  = first_req | inst_finished_r;
-    assign ifetch_addr = pc;
+    /***************************** IF/ID **************************/
+    reg         id_valid;
+    reg  [31:0] id_pc;
+    reg  [31:0] id_inst;
 
-    NPC U_NPC (
-        .op         (npc_op),
-        .pc         (pc),
-        .offset     (ext),
-        .target     (alu_c),
-        .br         (br),
-        .npc        (npc),
-        .pc4        (pc4)
-    );
-
-    PC U_PC (
-        .clk        (cpu_clk),
-        .rst        (cpu_rst),
-        .npc        (npc),
-        .fetch      (inst_finished),
-        .pc         (pc)
-    );
-    
     /***************************** ID *****************************/
-    // 按照约定的时序，ifetch_inst只在ifetch_valid有效时有效，且它们仅有效1个时钟.
-    // 此处是为了避免ifetch_valid撤销后，ifetch_inst发生变化从而导致指令执行出错.
-    assign inst = ifetch_valid ? ifetch_inst : 32'h13 /* NOP */ ;
+    wire [ 1:0] id_npc_op;
+    wire [ 1:0] id_rf_wsel;
+    wire [ 2:0] id_sext_op;
+    wire [ 4:0] id_alu_op;
+    wire        id_alua_sel;
+    wire        id_alub_sel;
+    wire [ 2:0] id_ram_rop;
+    wire [ 3:0] id_ram_wop;
+    wire        id_is_mul;
+    wire        id_is_div;
+    wire        id_rf_we;
+    wire [31:0] id_ext;
+    wire [31:0] id_rf_rd1;
+    wire [31:0] id_rf_rd2;
 
     Controller U_CU (
-        // input
-        .opcode         (inst[6:0]),
-        .funct3         (inst[14:12]),
-        .funct7         (inst[31:25]),
-        // output
-        .npc_op         (npc_op),
-        .sext_op        (sext_op),
-        .alu_op         (alu_op),
-        .alua_sel       (alua_sel),
-        .alub_sel       (alub_sel),
-        .is_mul         (is_mul),
-        .is_div         (is_div),
-        .ram_r_op       (ram_rop),
-        .ram_w_op       (ram_wop),
-        .rf_we          (rf_we),
-        .rf_wsel        (rf_wsel)
-    );
-
-    RF U_RF (
-        .clk        (cpu_clk),
-        .rR1        (inst[19:15]),
-        .rR2        (inst[24:20]),
-        .rD1        (rf_rd1),
-        .rD2        (rf_rd2),
-        .we         (rf_we1),
-        .wR         (rf_wR),
-        .wD         (rf_wD)
+        .opcode     (id_inst[6:0]),
+        .funct3     (id_inst[14:12]),
+        .funct7     (id_inst[31:25]),
+        .npc_op     (id_npc_op),
+        .sext_op    (id_sext_op),
+        .alu_op     (id_alu_op),
+        .alua_sel   (id_alua_sel),
+        .alub_sel   (id_alub_sel),
+        .is_mul     (id_is_mul),
+        .is_div     (id_is_div),
+        .ram_r_op   (id_ram_rop),
+        .ram_w_op   (id_ram_wop),
+        .rf_we      (id_rf_we),
+        .rf_wsel    (id_rf_wsel)
     );
 
     SEXT U_SEXT (
-        .op         (sext_op),
-        .imm        (inst[31:7]),
-        .ext        (ext)
+        .op         (id_sext_op),
+        .imm        (id_inst[31:7]),
+        .ext        (id_ext)
     );
-    
-    // 遇到访存指令时, 拉高ld_st_flag标志位，表示正在执行访存指令
-    assign is_mem_op      = (ram_rop != `RAM_EXT_N) | (ram_wop != `RAM_WE_N);
-    assign is_ld_st       = is_mem_op & ((|da_ren) | (|da_wen));
-    assign mem_misaligned = is_mem_op & !is_ld_st;
-    always @(posedge cpu_clk or posedge cpu_rst) begin
-        if      (cpu_rst)    ld_st_flag <= 1'b0;
-        else if (is_ld_st)   ld_st_flag <= 1'b1;
-        else if (ld_st_done) ld_st_flag <= 1'b0;
-    end
 
-    // 遇到乘除法指令时，拉高mul_div_flag标志位，表示正在执行乘除法指令
-    assign is_mul_div = is_mul | is_div;
-    always @(posedge cpu_clk or posedge cpu_rst) begin
-        if      (cpu_rst)       mul_div_flag <= 1'b0;
-        else if (is_mul_div)    mul_div_flag <= 1'b1;
-        else if (!mul_div_busy) mul_div_flag <= 1'b0;
-    end
+    /***************************** ID/EX **************************/
+    reg         ex_valid;
+    reg  [31:0] ex_pc;
+    reg  [ 4:0] ex_rs1;
+    reg  [ 4:0] ex_rs2;
+    reg  [ 4:0] ex_rd;
+    reg  [31:0] ex_rs1_data;
+    reg  [31:0] ex_rs2_data;
+    reg  [31:0] ex_ext;
+    reg  [ 1:0] ex_npc_op;
+    reg  [ 1:0] ex_rf_wsel;
+    reg  [ 4:0] ex_alu_op;
+    reg         ex_alua_sel;
+    reg         ex_alub_sel;
+    reg  [ 2:0] ex_ram_rop;
+    reg  [ 3:0] ex_ram_wop;
+    reg         ex_is_mul;
+    reg         ex_is_div;
+    reg         ex_rf_we;
 
-    // 访存、乘除法指令无法在1个时钟内执行完，故先把指令的目标寄存器缓存起来
-    always @(posedge cpu_clk) begin
-        if (is_ld_st | is_mul_div) rf_wR_r <= inst[11:7];
-    end
+    /***************************** EX/MEM *************************/
+    reg         mem_valid;
+    reg  [31:0] mem_pc;
+    reg  [ 4:0] mem_rd;
+    reg         mem_rf_we;
+    reg  [31:0] mem_result;
 
-    /***************************** EX *****************************/
-    assign alu_a = alua_sel ? pc  : rf_rd1;
-    assign alu_b = alub_sel ? ext : rf_rd2;
+    /***************************** MEM/WB *************************/
+    reg         wb_valid;
+    reg  [31:0] wb_pc;
+    reg  [ 4:0] wb_rd;
+    reg         wb_rf_we;
+    reg  [31:0] wb_result;
+
+    wire wb_write = wb_valid & wb_rf_we & (wb_rd != 5'h0);
+
+    RF U_RF (
+        .clk        (cpu_clk),
+        .rR1        (id_inst[19:15]),
+        .rR2        (id_inst[24:20]),
+        .rD1        (id_rf_rd1),
+        .rD2        (id_rf_rd2),
+        .we         (wb_write),
+        .wR         (wb_rd),
+        .wD         (wb_result)
+    );
+
+    // Register-file write-through closes the WB-to-ID same-edge dependency.
+    wire [31:0] id_rs1_data = wb_write && (wb_rd == id_inst[19:15]) ? wb_result : id_rf_rd1;
+    wire [31:0] id_rs2_data = wb_write && (wb_rd == id_inst[24:20]) ? wb_result : id_rf_rd2;
+
+    // EX forwarding handles the common back-to-back RAW cases.
+    wire [31:0] ex_rs1_fwd = (ex_rs1 != 5'h0) && mem_valid && mem_rf_we && (mem_rd == ex_rs1) ? mem_result :
+                             (ex_rs1 != 5'h0) && wb_valid  && wb_rf_we  && (wb_rd  == ex_rs1) ? wb_result  : ex_rs1_data;
+    wire [31:0] ex_rs2_fwd = (ex_rs2 != 5'h0) && mem_valid && mem_rf_we && (mem_rd == ex_rs2) ? mem_result :
+                             (ex_rs2 != 5'h0) && wb_valid  && wb_rf_we  && (wb_rd  == ex_rs2) ? wb_result  : ex_rs2_data;
+
+    wire [31:0] ex_alu_a = ex_alua_sel ? ex_pc  : ex_rs1_fwd;
+    wire [31:0] ex_alu_b = ex_alub_sel ? ex_ext : ex_rs2_fwd;
+    wire [31:0] ex_alu_c;
+    wire        ex_branch_true;
+    wire        ex_mul_div_busy;
+    reg         mul_div_started;
+    reg         mul_div_finished;
+    reg  [31:0] mul_div_result;
+
+    wire ex_mul_div = ex_is_mul | ex_is_div;
+    // Only a valid, not-yet-started EX instruction may pulse the iterative
+    // unit's start input.  Stale control bits in an invalid EX bubble must not
+    // restart the preceding operation.
+    wire [4:0] alu_start_op = ex_mul_div ?
+                                  (ex_valid && !mul_div_started ? ex_alu_op : `ALU_ADD) :
+                                  ex_alu_op;
 
     ALU U_ALU (
         .rst        (cpu_rst),
         .clk        (cpu_clk),
-        .op         (alu_op),
-        .a          (alu_a),
-        .b          (alu_b),
-        .br         (br),
-        .c          (alu_c),
-        .busy       (mul_div_busy)
+        .op         (alu_start_op),
+        .a          (ex_alu_a),
+        .b          (ex_alu_b),
+        .br         (ex_branch_true),
+        .c          (ex_alu_c),
+        .busy       (ex_mul_div_busy)
     );
 
-    /***************************** MEM *****************************/
+    wire ex_is_load  = ex_ram_rop != `RAM_EXT_N;
+    wire ex_is_store = ex_ram_wop != `RAM_WE_N;
+    wire ex_is_memory = ex_is_load | ex_is_store;
+
+    wire [ 3:0] mem_req_ren;
+    wire [31:0] mem_req_addr;
+    wire [ 3:0] mem_req_wen;
+    wire [31:0] mem_req_wdata;
+    reg         memory_started;
+    reg  [31:0] memory_addr;
+    reg  [ 3:0] memory_write_enable;
+    reg  [31:0] memory_write_data;
+
     MREQ U_MEM_REQ (
-        .ram_addr   (alu_c),
-
-        .ram_rop    (ram_rop),
-        .da_ren     (da_ren),
-        .da_addr    (da_addr),
-
-        .ram_wop    (ram_wop),
-        .ram_wdata  (rf_rd2),
-        .da_wen     (da_wen),
-        .da_wdata   (da_wdata)
+        .ram_addr   (ex_alu_c),
+        .ram_rop    (ex_ram_rop),
+        .da_ren     (mem_req_ren),
+        .da_addr    (mem_req_addr),
+        .ram_wop    (ex_ram_wop),
+        .ram_wdata  (ex_rs2_fwd),
+        .da_wen     (mem_req_wen),
+        .da_wdata   (mem_req_wdata)
     );
 
+    wire [31:0] load_result;
     MEXT U_MEM_EXT (
-        .op             (ram_rop_r),
-        .din            (daccess_rdata),
-        .byte_offs      (alu_c_r[1:0]),
-        .ext            (ram_ext)
+        .op         (ex_ram_rop),
+        .din        (daccess_rdata),
+        .byte_offs  (memory_started ? memory_addr[1:0] : ex_alu_c[1:0]),
+        .ext        (load_result)
     );
 
-    always @(posedge cpu_clk) if (is_ld_st) alu_c_r   <= alu_c;
-    always @(posedge cpu_clk) if (is_ld_st) ram_rop_r <= ram_rop;
+    wire memory_request_valid = (|(mem_req_ren | mem_req_wen));
+    wire memory_misaligned = ex_is_memory & !memory_request_valid;
+    wire memory_done = ex_is_load ? daccess_rvalid : daccess_wresp;
+    wire mul_div_done = mul_div_started & !ex_mul_div_busy;
 
-    // Interface to Bus
-    always @(posedge cpu_clk or posedge cpu_rst) begin
-        if (cpu_rst) begin
-            daccess_ren   <= 4'h0;
-            daccess_wen   <= 4'h0;
-        end else begin
-            daccess_ren   <= da_ren;
-            daccess_addr  <= da_addr;
-            daccess_wen   <= da_wen;
-            daccess_wdata <= da_wdata;
-        end
-    end
+    // A slow EX operation holds itself and all younger instructions. Older
+    // instructions continue through MEM/WB, so forwarding state stays valid.
+    wire ex_wait = ex_valid && ((ex_is_memory && !memory_misaligned && !memory_done) |
+                                (ex_mul_div && !mul_div_finished));
 
-    assign ld_st_done = daccess_rvalid | daccess_wresp;
+    wire [31:0] branch_target = (ex_npc_op == `NPC_JALR) ? ((ex_rs1_fwd + ex_ext) & 32'hffff_fffe) :
+                                (ex_pc + ex_ext);
+    wire ex_redirect = ex_valid && ((ex_npc_op == `NPC_JMP) |
+                                    (ex_npc_op == `NPC_JALR) |
+                                    ((ex_npc_op == `NPC_BRA) && ex_branch_true));
 
-    /***************************** WB *****************************/
-    assign rf_we1 = ld_st_flag   & daccess_rvalid |                 // Load指令在读取到数据时写回
-                    mul_div_flag & !mul_div_busy  |                 // 乘除法指令在运算完成时写回
-                    ifetch_valid & rf_we & !is_ld_st & !is_mul_div & !mem_misaligned;
-
-    assign rf_wR  = ld_st_flag | mul_div_flag ? rf_wR_r : inst[11:7];
-
+    reg [31:0] ex_final_result;
     always @(*) begin
-        casex ({ld_st_flag, rf_wsel})
-            {1'b0, `WB_ALU}: rf_wD = alu_c;
-            {1'b0, `WB_PC4}: rf_wD = pc4;
-            {1'b0, `WB_EXT}: rf_wD = ext;
-            {1'b1, 2'b??  }: rf_wD = ram_ext;
-            default        : rf_wD = 32'h0;
+        case (ex_rf_wsel)
+            `WB_RAM: ex_final_result = load_result;
+            `WB_PC4: ex_final_result = ex_pc + 32'd4;
+            `WB_EXT: ex_final_result = ex_ext;
+            default: ex_final_result = ex_mul_div ? mul_div_result : ex_alu_c;
         endcase
     end
 
-    assign inst_finished = ld_st_flag   & ld_st_done    |           // 访存指令在读写完毕时执行完成
-                           mul_div_flag & !mul_div_busy |           // 乘除法指令在运算完毕时完成
-                           ifetch_valid & !is_ld_st & !is_mul_div;  // 其他指令单周期完成（即取到指令的同时执行完成）
+    wire id_is_memory = (id_ram_rop != `RAM_EXT_N) | (id_ram_wop != `RAM_WE_N);
+    wire id_is_slow = id_is_memory | id_is_mul | id_is_div;
+    wire pause_ifetch = ex_wait | (id_valid & id_is_slow);
 
-    always @(posedge cpu_clk or posedge cpu_rst) begin
-        inst_finished_r <= cpu_rst ? 1'b0 : inst_finished;
+    // Redirect requests take priority.  Otherwise, issue one sequential fetch
+    // per cycle whenever the IF/ID path is able to make progress.
+    assign ifetch_req  = first_req | ex_redirect | !pause_ifetch;
+    assign ifetch_addr = ex_redirect ? branch_target : fetch_pc;
+
+    // Data requests are single-cycle pulses.  The EX instruction then waits
+    // for the corresponding read-valid or write-response indication.
+    always @(*) begin
+        daccess_ren   = 4'h0;
+        daccess_addr  = mem_req_addr;
+        daccess_wen   = 4'h0;
+        daccess_wdata = mem_req_wdata;
+        if (ex_valid && ex_is_memory && !memory_started) begin
+            daccess_ren = mem_req_ren;
+            daccess_wen = mem_req_wen;
+        end
     end
 
+    /************************ Pipeline registers ****************/
+    // Pipeline state uses synchronous reset.  Besides matching the clocked
+    // pipeline model, this prevents asynchronously-reset address registers
+    // from driving BRAM address pins (Vivado DRC REQP-1840).
+    always @(posedge cpu_clk) begin
+        if (cpu_rst) begin
+            fetch_pc           <= `PC_INIT_VAL;
+            request_pc         <= `PC_INIT_VAL;
+            id_valid           <= 1'b0;
+            id_pc              <= 32'h0;
+            id_inst            <= 32'h0000_0013;
+            ex_valid           <= 1'b0;
+            ex_pc              <= 32'h0;
+            ex_rs1             <= 5'h0;
+            ex_rs2             <= 5'h0;
+            ex_rd              <= 5'h0;
+            ex_rs1_data        <= 32'h0;
+            ex_rs2_data        <= 32'h0;
+            ex_ext             <= 32'h0;
+            ex_npc_op          <= `NPC_PC4;
+            ex_rf_wsel         <= `WB_ALU;
+            ex_alu_op          <= `ALU_ADD;
+            ex_alua_sel        <= `ALU_A_RS1;
+            ex_alub_sel        <= `ALU_B_RS2;
+            ex_ram_rop         <= `RAM_EXT_N;
+            ex_ram_wop         <= `RAM_WE_N;
+            ex_is_mul          <= 1'b0;
+            ex_is_div          <= 1'b0;
+            ex_rf_we           <= 1'b0;
+            mem_valid          <= 1'b0;
+            mem_pc             <= 32'h0;
+            mem_rd             <= 5'h0;
+            mem_rf_we          <= 1'b0;
+            mem_result         <= 32'h0;
+            wb_valid           <= 1'b0;
+            wb_pc              <= 32'h0;
+            wb_rd              <= 5'h0;
+            wb_rf_we           <= 1'b0;
+            wb_result          <= 32'h0;
+            memory_started     <= 1'b0;
+            memory_addr        <= 32'h0;
+            memory_write_enable <= 4'h0;
+            memory_write_data  <= 32'h0;
+            mul_div_started    <= 1'b0;
+            mul_div_finished   <= 1'b0;
+            mul_div_result     <= 32'h0;
+        end else begin
+            if (ifetch_req) begin
+                request_pc <= ifetch_addr;
+                fetch_pc   <= ifetch_addr + 32'd4;
+            end
 
+            // MEM -> WB always drains, even while EX is stalled.
+            wb_valid  <= mem_valid;
+            wb_pc     <= mem_pc;
+            wb_rd     <= mem_rd;
+            wb_rf_we  <= mem_rf_we;
+            wb_result <= mem_result;
+
+            if (ex_wait) begin
+                // The previous MEM value has moved to WB; do not replay it.
+                mem_valid <= 1'b0;
+                if (ex_is_memory && !memory_started) begin
+                    memory_started <= 1'b1;
+                    memory_addr <= mem_req_addr;
+                    memory_write_enable <= mem_req_wen;
+                    memory_write_data <= mem_req_wdata;
+                end
+                if (ex_mul_div && !mul_div_started)
+                    mul_div_started <= 1'b1;
+                if (ex_mul_div && mul_div_done && !mul_div_finished) begin
+                    // Latch the iterative unit result before allowing the EX
+                    // instruction to advance.  This also inserts the required
+                    // idle boundary between consecutive M-extension starts.
+                    mul_div_result   <= ex_alu_c;
+                    mul_div_finished <= 1'b1;
+                end
+            end else begin
+                // EX -> MEM
+                mem_valid  <= ex_valid;
+                mem_pc     <= ex_pc;
+                mem_rd     <= ex_rd;
+                mem_rf_we  <= ex_rf_we & !memory_misaligned;
+                mem_result <= ex_final_result;
+
+                memory_started  <= 1'b0;
+                mul_div_started <= 1'b0;
+                mul_div_finished <= 1'b0;
+
+                if (ex_redirect) begin
+                    // The ID instruction and the response currently returning
+                    // to IF/ID are both on the mispredicted path.
+                    ex_valid <= 1'b0;
+                    id_valid <= 1'b0;
+                end else begin
+                    // ID -> EX
+                    ex_valid    <= id_valid;
+                    ex_pc       <= id_pc;
+                    ex_rs1      <= id_inst[19:15];
+                    ex_rs2      <= id_inst[24:20];
+                    ex_rd       <= id_inst[11:7];
+                    ex_rs1_data <= id_rs1_data;
+                    ex_rs2_data <= id_rs2_data;
+                    ex_ext      <= id_ext;
+                    ex_npc_op   <= id_npc_op;
+                    ex_rf_wsel  <= id_rf_wsel;
+                    ex_alu_op   <= id_alu_op;
+                    ex_alua_sel <= id_alua_sel;
+                    ex_alub_sel <= id_alub_sel;
+                    ex_ram_rop  <= id_ram_rop;
+                    ex_ram_wop  <= id_ram_wop;
+                    ex_is_mul   <= id_is_mul;
+                    ex_is_div   <= id_is_div;
+                    ex_rf_we    <= id_rf_we;
+
+                    // A response belongs to the request_pc saved when its
+                    // request was issued one cycle earlier.
+                    if (ifetch_valid) begin
+                        id_valid <= 1'b1;
+                        id_pc    <= request_pc;
+                        id_inst  <= ifetch_inst;
+                    end else begin
+                        id_valid <= 1'b0;
+                    end
+                end
+            end
+        end
+    end
 
     /********************* Your CPU ends here *********************/
 
 `ifdef RUN_TRACE
-    wire [31:0] debug_wb_pc    /* verilator public */ ;     // WB阶段的PC
-    wire        debug_wb_rf_we /* verilator public */ ;     // WB阶段的寄存器写使能
-    wire [ 4:0] debug_wb_rf_wR /* verilator public */ ;     // WB阶段的目标寄存器   (若wb_rf_we为0，此项可为任意值)
-    wire [31:0] debug_wb_rf_wD /* verilator public */ ;     // WB阶段写入寄存器的值 (若wb_rf_we为0，此项可为任意值)
+    wire [31:0] debug_wb_pc    /* verilator public */ ;
+    wire        debug_wb_rf_we /* verilator public */ ;
+    wire [ 4:0] debug_wb_rf_wR /* verilator public */ ;
+    wire [31:0] debug_wb_rf_wD /* verilator public */ ;
 
-    wire [31:0] debug_mem_pc    /* verilator public */ ;    // MEM阶段的PC
-    wire [ 3:0] debug_mem_we    /* verilator public */ ;    // MEM阶段写访存时的写使能
-    wire [31:0] debug_mem_waddr /* verilator public */ ;    // MEM阶段写访存时的写地址 (若mem_we为0，此项可为任意值)
-    wire [31:0] debug_mem_wdata /* verilator public */ ;    // MEM阶段写访存时的写数据 (若mem_we为0，此项可为任意值)
+    wire [31:0] debug_mem_pc    /* verilator public */ ;
+    wire [ 3:0] debug_mem_we    /* verilator public */ ;
+    wire [31:0] debug_mem_waddr /* verilator public */ ;
+    wire [31:0] debug_mem_wdata /* verilator public */ ;
 
-    assign debug_wb_pc    = pc;
-    assign debug_wb_rf_we = rf_we1;
-    assign debug_wb_rf_wR = rf_wR;
-    assign debug_wb_rf_wD = rf_wD;
+    assign debug_wb_pc    = wb_pc;
+    assign debug_wb_rf_we = wb_valid & wb_rf_we;
+    assign debug_wb_rf_wR = wb_rd;
+    assign debug_wb_rf_wD = wb_result;
 
-    assign debug_mem_pc    = pc;
-    assign debug_mem_we    = daccess_wen;
-    assign debug_mem_waddr = daccess_addr;
-    assign debug_mem_wdata = daccess_wdata;
+    // Stores become architecturally visible on the write response, not when
+    // the EX stage first launches the request.  This preserves program order
+    // with an older register write retiring from WB in the same cycle.
+    assign debug_mem_pc    = ex_pc;
+    assign debug_mem_we    = daccess_wresp ? memory_write_enable : 4'h0;
+    assign debug_mem_waddr = memory_addr;
+    assign debug_mem_wdata = memory_write_data;
 `endif
 
 endmodule

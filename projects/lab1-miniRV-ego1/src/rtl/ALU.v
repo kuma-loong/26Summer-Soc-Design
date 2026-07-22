@@ -84,7 +84,7 @@ module ALU (
     assign divu_flag = (op == `ALU_DIVU) | (op == `ALU_REMU);
     assign busy      = mul_busy | mulu_busy | div_busy | divu_busy;
 
-    always @(posedge clk or posedge rst) begin
+    always @(posedge clk) begin
         if (rst) begin
             op_r <= `ALU_ADD;
             a_r  <= 32'h0;
