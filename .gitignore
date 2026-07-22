@@ -1,6 +1,4 @@
 site/
-docs/lab2-A/
-docs/lab2-B/
 .venv/
 __pycache__/
 

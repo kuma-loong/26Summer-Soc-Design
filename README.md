@@ -1,18 +1,21 @@
 # CPU 设计课程工作区（2026 夏季）
 
-本仓库整合了课程指导书与目前已发布的 LAB1 资料，适用于哈尔滨工业大学（深圳）2026 夏季小学期 CPU 设计课程。
+本仓库整合了课程指导书与目前已发布的 LAB1、LAB2 资料，适用于哈尔滨工业大学（深圳）2026 夏季小学期 CPU 设计课程。
 
 ## 目录结构
 
 ```text
 .
 ├── docs/                 # 课程指导书（MkDocs 源文件）
+│   ├── lab2-A/           # LAB2 A：流水线 CPU 指导书与资源
+│   └── lab2-B/           # LAB2 B：SoC 指导书与资源
 ├── materials/lab1/       # LAB1 原始代码包、表格与课件
 │   ├── starter-kits/     # 四种 ISA/开发板组合的 Vivado demo 压缩包
 │   ├── references/       # 指令速查表与数据通路/控制信号模板
 │   ├── slides/           # LAB1 课件
 │   ├── README.md         # 资料清单、选型和使用说明
 │   └── SHA256SUMS        # 下载文件完整性校验值
+├── materials/lab2/       # LAB2 在线指导书归档说明与校验值
 ├── projects/
 │   └── lab1-miniRV-ego1/ # 当前使用的 miniRV + EGO1 Vivado 工程
 ├── mkdocs.yml            # 课程指导书站点配置
@@ -30,7 +33,10 @@
 
 ## 快速开始
 
-先阅读 [`docs/lab1/0-overview.md`](docs/lab1/0-overview.md) 和 [`docs/lab1/1-warmup.md`](docs/lab1/1-warmup.md)，再用 Vivado 打开 [`projects/lab1-miniRV-ego1/miniRV.xpr`](projects/lab1-miniRV-ego1/miniRV.xpr)。工程的使用说明见 [`projects/lab1-miniRV-ego1/README.md`](projects/lab1-miniRV-ego1/README.md)。
+LAB1 从 [`docs/lab1/0-overview.md`](docs/lab1/0-overview.md) 开始；LAB2 分为
+[`docs/lab2-A/0-overview.md`](docs/lab2-A/0-overview.md) 的流水线 CPU 设计和
+[`docs/lab2-B/0-overview.md`](docs/lab2-B/0-overview.md) 的 SoC 设计。当前 Vivado 工程仍为
+[`projects/lab1-miniRV-ego1/miniRV.xpr`](projects/lab1-miniRV-ego1/miniRV.xpr)。
 
 如需在本地预览课程指导书：
 
@@ -57,8 +63,9 @@ python -m venv .venv
 
 ## 资料来源
 
-- 课程指导书：<https://git.cs-lab.top/cslab/cpu-design>
+- 课程在线指导书：<https://cpu-design.p.cs-lab.top/>
 - 课程资料站（校园网）：<http://10.249.14.10:2012/>
-- 下载整理日期：2026-07-14
+- LAB1 下载整理日期：2026-07-14
+- LAB2 下载整理日期：2026-07-22
 
-为控制 Git 仓库体积，`materials/lab1/starter-kits/*.zip` 仅保存在本机，不提交到远程；当前选定的 miniRV + EGO1 工程源码已经解压并纳入版本控制。Vivado 可根据保留的 `.xci` 文件重新生成 IP 输出文件。
+为控制 Git 仓库体积，LAB1 starter kit 和 LAB2 参考 bitstream 仅保存在本机，不提交到远程；当前选定的 miniRV + EGO1 工程源码已经解压并纳入版本控制。Vivado 可根据保留的 `.xci` 文件重新生成 IP 输出文件。

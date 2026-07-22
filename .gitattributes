@@ -9,8 +9,11 @@
 *.xdc text eol=lf
 *.coe text eol=lf
 *.zip binary
+*.gz binary
 *.xlsx binary
 *.pdf binary
 *.bmp binary
 *.png binary
 *.jpg binary
+*.ucf binary
+docs/lab2-A/assets/bin2coe.py binary
