@@ -13,6 +13,7 @@
 - 新增 COE 到 XPM `program.mem` 的转换脚本、软件使用说明，以及“任务完成情况”和“重要数据与信息”两份中文交付文档。
 - 新增面向合作者的“快速入门及上手”文档，并在根 README 提供入口，覆盖环境检查、快速仿真、程序替换、完整回归、Git 协作和常见故障。
 - 强制所有 Shell 脚本使用 LF 并启用遇错退出；修复 CoreMark 在 WSL 调用 Vitis Windows 工具链时的路径转换、错误传播和裸机 build-id 冲突。
+- 保留任务 A、任务 B 的独立分支和 Conventional Commits，将任务 B fast-forward 合并到 `main`，并原子推送三个分支到 `origin`。
 
 ### 验证结果
 
@@ -23,6 +24,7 @@
 - 最终复查首次直接运行 C_TEST 因 CRLF 失败且旧脚本返回 0；修复 LF/`set -e` 后三项重新编译通过。CoreMark 又先后暴露 WSL 路径解析和 build-id 地址重叠并明确失败，修复后完整对象编译、链接及 COE/反汇编生成通过。
 - 第三次 Vivado 实现成功生成 bitstream；50 MHz routed timing 为 WNS=1.514 ns、TNS=0，报告明确显示全部时序约束满足。
 - 布局后资源为 3074 个 Slice LUT（14.78%）、2108 个 Slice Register（5.07%）、32 个 RAMB36（64%）、0 个 DSP。
+- 推送后重新读取远端引用，`main`、`feat/lab2-a-pipeline`、`feat/lab2-b-soc` 与本地分别为相同提交，分支祖先关系检查通过。
 
 ### 已知问题
 
