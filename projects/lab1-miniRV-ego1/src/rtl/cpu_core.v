@@ -13,6 +13,7 @@ module cpu_core(
     // Instruction Fetch Interface
     output wire         ifetch_req   /* verilator public */ ,
     output wire [31:0]  ifetch_addr  /* verilator public */ ,
+    input  wire         ifetch_ready,
     input  wire         ifetch_valid /* verilator public */ ,
     input  wire [31:0]  ifetch_inst,
 
@@ -30,6 +31,7 @@ module cpu_core(
     reg         rst_r;
     reg  [31:0] fetch_pc;
     reg  [31:0] request_pc;
+    reg         discard_fetch;
 
     wire first_req = rst_r & !cpu_rst;
     always @(posedge cpu_clk) rst_r <= cpu_rst;
@@ -227,7 +229,7 @@ module cpu_core(
 
     // Redirect requests take priority.  Otherwise, issue one sequential fetch
     // per cycle whenever the IF/ID path is able to make progress.
-    assign ifetch_req  = first_req | ex_redirect | !pause_ifetch;
+    assign ifetch_req  = ifetch_ready & (first_req | ex_redirect | !pause_ifetch);
     assign ifetch_addr = ex_redirect ? branch_target : fetch_pc;
 
     // Data requests are single-cycle pulses.  The EX instruction then waits
@@ -251,6 +253,7 @@ module cpu_core(
         if (cpu_rst) begin
             fetch_pc           <= `PC_INIT_VAL;
             request_pc         <= `PC_INIT_VAL;
+            discard_fetch      <= 1'b0;
             id_valid           <= 1'b0;
             id_pc              <= 32'h0;
             id_inst            <= 32'h0000_0013;
@@ -290,9 +293,22 @@ module cpu_core(
             mul_div_finished   <= 1'b0;
             mul_div_result     <= 32'h0;
         end else begin
-            if (ifetch_req) begin
-                request_pc <= ifetch_addr;
-                fetch_pc   <= ifetch_addr + 32'd4;
+            if (ex_redirect) begin
+                // A cache miss can keep ready low beyond the single cycle in
+                // which EX resolves the branch.  Preserve the target until it
+                // can be accepted and discard the one old-path response that
+                // may still be outstanding.
+                fetch_pc <= ifetch_req ? branch_target + 32'd4 : branch_target;
+                if (ifetch_req)
+                    request_pc <= branch_target;
+                discard_fetch <= !ifetch_valid;
+            end else begin
+                if (ifetch_req) begin
+                    request_pc <= ifetch_addr;
+                    fetch_pc   <= ifetch_addr + 32'd4;
+                end
+                if (ifetch_valid && discard_fetch)
+                    discard_fetch <= 1'b0;
             end
 
             // MEM -> WB always drains, even while EX is stalled.
@@ -305,6 +321,14 @@ module cpu_core(
             if (ex_wait) begin
                 // The previous MEM value has moved to WB; do not replay it.
                 mem_valid <= 1'b0;
+                // A fetch launched before the slow instruction entered EX
+                // may return while EX is stalled.  Keep that response in the
+                // otherwise-empty IF/ID register instead of dropping it.
+                if (ifetch_valid && !discard_fetch && !id_valid) begin
+                    id_valid <= 1'b1;
+                    id_pc    <= request_pc;
+                    id_inst  <= ifetch_inst;
+                end
                 if (ex_is_memory && !memory_started) begin
                     memory_started <= 1'b1;
                     memory_addr <= mem_req_addr;
@@ -360,7 +384,7 @@ module cpu_core(
 
                     // A response belongs to the request_pc saved when its
                     // request was issued one cycle earlier.
-                    if (ifetch_valid) begin
+                    if (ifetch_valid && !discard_fetch) begin
                         id_valid <= 1'b1;
                         id_pc    <= request_pc;
                         id_inst  <= ifetch_inst;

@@ -38,6 +38,10 @@ LAB1 从 [`docs/lab1/0-overview.md`](docs/lab1/0-overview.md) 开始；LAB2 分�
 [`docs/lab2-B/0-overview.md`](docs/lab2-B/0-overview.md) 的 SoC 设计。当前 Vivado 工程仍为
 [`projects/lab1-miniRV-ego1/miniRV.xpr`](projects/lab1-miniRV-ego1/miniRV.xpr)。
 
+第一次参与实验二开发，请先阅读
+[`实验2-快速入门及上手.md`](projects/lab1-miniRV-ego1/deliverables/实验2-快速入门及上手.md)；
+它包含环境确认、五分钟仿真、程序替换、完整回归和 Git 协作流程。
+
 如需在本地预览课程指导书：
 
 ```powershell

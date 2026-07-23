@@ -12,14 +12,24 @@ module soc_simple_tb();
     wire [ 7:0] dig_seg;
     wire        tx;
     wire        rx = 1;
+    reg         passed = 0;
 
     initial #590 rstn = 01;
     always #5 clk = !clk;
 
     always @(*) begin
         if (DUT.U_cpu.U_core.ifetch_valid && DUT.U_cpu.U_core.ifetch_inst == 32'h73) begin
+            passed = 1;
             #20 $display("Test Passed!");
             $finish;
+        end
+    end
+
+    initial begin
+        #100000;
+        if (!passed) begin
+            $display("SOC_TEST_RESULT=FAIL timeout before ECALL");
+            $fatal(1);
         end
     end
 

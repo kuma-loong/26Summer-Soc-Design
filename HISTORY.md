@@ -2,6 +2,33 @@
 
 本文件按时间倒序记录仓库中的每次工作、验证结果和已知问题。稳定的 Agent 操作规范放在 `AGENTS.md`，不要混入本文件。
 
+## 2026-07-23：完成实验二任务 B AXI Cache SoC
+
+### 工作内容
+
+- 为五级流水线加入独立的 64 行直接映射 I-Cache/D-Cache；实现读分配、写穿透/失效和 MMIO 不缓存策略。
+- 实现单未决事务 AXI4 主机 FSM 与缓存侧 ready/valid 接受握手，接入 128 KiB XPM Block RAM 主存。
+- 实现课程地址空间中的拨码开关、LED、八位数码管、115200 baud UART 和 64 位计时器，并增加 AXI MMIO/UART 回环 testbench。
+- 完成 C_TEST 0、1、2 的全部 TODO，修复模板计时常量拼写和首次 `scanf` 空指针问题；导入并适配 CoreMark，所有软件链接区域限制在 EGO1 的 128 KiB 主存内。
+- 新增 COE 到 XPM `program.mem` 的转换脚本、软件使用说明，以及“任务完成情况”和“重要数据与信息”两份中文交付文档。
+- 新增面向合作者的“快速入门及上手”文档，并在根 README 提供入口，覆盖环境检查、快速仿真、程序替换、完整回归、Git 协作和常见故障。
+
+### 验证结果
+
+- 最终 AXI Trace（含 `start`）45/45 通过，`TRACE_FAILED_COUNT=0`、`TRACE_RESULT=PASS`；初版 0/44、第一次协议修复后 29/45 的失败均记录在任务 B 报告中。
+- `vivado.ps1 check` 通过，3 个既有 IP 均为 `LOCKED=0`，没有升级 IP。
+- 100 us 主 SoC 行为仿真约 23.54 us 检测到 ECALL并输出 `Test Passed!`；MMIO 专用仿真覆盖五类外设并输出 `MMIO_TEST_RESULT=PASS`。
+- C_TEST 0/1/2 均以 RV32IM/ILP32 实际编译通过；CoreMark 50 MHz UART/计时器移植编译链接通过。
+- 第三次 Vivado 实现成功生成 bitstream；50 MHz routed timing 为 WNS=1.514 ns、TNS=0，报告明确显示全部时序约束满足。
+- 布局后资源为 3074 个 Slice LUT（14.78%）、2108 个 Slice Register（5.07%）、32 个 RAMB36（64%）、0 个 DSP。
+
+### 已知问题
+
+- 按任务范围未执行真正下板验证；bitstream 仅用于构建、DRC 和静态时序验证，且生成文件不提交。
+- 指南明确说明 EGO1 存储不足以运行 LLAMA2，需迁移到带 DDR 的 Minisys；本工程按“CoreMark 或 LLAMA2”要求选择 CoreMark 路线。
+- Routed DRC 无 Error/Critical Warning，仍有 1 条既有 `CFGBVS-1` 配置 Bank 电压属性警告；未在未核实 EGO1 原理图电压前猜测设置。
+- C_TEST 0 的 `miniRV-EGO1` 标识在正式课程提交前仍需由用户替换为实际学号。
+
 ## 2026-07-22：完成实验二任务 A 五级流水线 CPU
 
 ### 工作内容

@@ -175,6 +175,21 @@
           <Attr Name="UsedIn" Val="simulation"/>
         </FileInfo>
       </File>
+      <File Path="$PPRDIR/src/rtl/cache.v">
+        <FileInfo><Attr Name="UsedIn" Val="synthesis"/><Attr Name="UsedIn" Val="implementation"/><Attr Name="UsedIn" Val="simulation"/></FileInfo>
+      </File>
+      <File Path="$PPRDIR/src/rtl/axi_master.v">
+        <FileInfo><Attr Name="UsedIn" Val="synthesis"/><Attr Name="UsedIn" Val="implementation"/><Attr Name="UsedIn" Val="simulation"/></FileInfo>
+      </File>
+      <File Path="$PPRDIR/src/rtl/axi_ram.v">
+        <FileInfo><Attr Name="UsedIn" Val="synthesis"/><Attr Name="UsedIn" Val="implementation"/><Attr Name="UsedIn" Val="simulation"/></FileInfo>
+      </File>
+      <File Path="$PPRDIR/src/rtl/uart_mmio.v">
+        <FileInfo><Attr Name="UsedIn" Val="synthesis"/><Attr Name="UsedIn" Val="implementation"/><Attr Name="UsedIn" Val="simulation"/></FileInfo>
+      </File>
+      <File Path="$PPRDIR/src/rtl/sevenseg.v">
+        <FileInfo><Attr Name="UsedIn" Val="synthesis"/><Attr Name="UsedIn" Val="implementation"/><Attr Name="UsedIn" Val="simulation"/></FileInfo>
+      </File>
       <File Path="$PPRDIR/src/rtl/divider.v">
         <FileInfo>
           <Attr Name="UsedIn" Val="synthesis"/>
@@ -246,6 +261,12 @@
           <Attr Name="UsedIn" Val="implementation"/>
           <Attr Name="UsedIn" Val="simulation"/>
         </FileInfo>
+      </File>
+      <File Path="$PPRDIR/src/coe/program.mem">
+        <FileInfo><Attr Name="UsedIn" Val="synthesis"/><Attr Name="UsedIn" Val="simulation"/></FileInfo>
+      </File>
+      <File Path="$PPRDIR/src/sim/soc_mmio_tb.v">
+        <FileInfo><Attr Name="UsedIn" Val="simulation"/></FileInfo>
       </File>
       <File Path="$PPRDIR/src/sim/mul_div_tb.v">
         <FileInfo>

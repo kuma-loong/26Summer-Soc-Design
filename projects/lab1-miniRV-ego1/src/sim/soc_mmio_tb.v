@@ -1,0 +1,76 @@
+`timescale 1ns / 1ps
+
+module soc_mmio_tb;
+    reg clk=0, rst=1;
+    always #5 clk=!clk;
+    reg [31:0] awaddr, wdata, araddr;
+    reg [3:0] wstrb;
+    reg awvalid, wvalid, bready, arvalid, rready;
+    wire awready, wready, bvalid, arready, rvalid, rlast;
+    wire [1:0] bresp, rresp;
+    wire [31:0] rdata;
+    reg [15:0] switches=16'h3456;
+    wire [15:0] leds;
+    wire [31:0] digits;
+    wire uart;
+    integer errors=0;
+
+    axi_ram #(.WORDS(32768)) DUT (
+        .clk(clk), .rst(rst), .switch_i(switches), .led_o(leds),
+        .dig_value(digits), .uart_rx(uart), .uart_tx(uart),
+        .s_axi_awaddr(awaddr), .s_axi_awvalid(awvalid), .s_axi_awready(awready),
+        .s_axi_wdata(wdata), .s_axi_wstrb(wstrb), .s_axi_wvalid(wvalid),
+        .s_axi_wready(wready), .s_axi_bresp(bresp), .s_axi_bvalid(bvalid),
+        .s_axi_bready(bready), .s_axi_araddr(araddr), .s_axi_arvalid(arvalid),
+        .s_axi_arready(arready), .s_axi_rdata(rdata), .s_axi_rresp(rresp),
+        .s_axi_rlast(rlast), .s_axi_rvalid(rvalid), .s_axi_rready(rready)
+    );
+
+    task axi_write(input [31:0] addr, input [31:0] data);
+        begin
+            @(posedge clk); awaddr<=addr; awvalid<=1;
+            while (!awready) @(posedge clk);
+            @(posedge clk); awvalid<=0; wdata<=data; wstrb<=4'hf; wvalid<=1;
+            while (!wready) @(posedge clk);
+            @(posedge clk); wvalid<=0; bready<=1;
+            while (!bvalid) @(posedge clk);
+            @(posedge clk); bready<=0;
+        end
+    endtask
+
+    task axi_read(input [31:0] addr, input [31:0] expected, input [31:0] mask);
+        begin
+            @(posedge clk); araddr<=addr; arvalid<=1;
+            while (!arready) @(posedge clk);
+            @(posedge clk); arvalid<=0; rready<=1;
+            while (!rvalid) @(posedge clk);
+            if ((rdata & mask) !== (expected & mask)) begin
+                $display("MMIO mismatch addr=%h got=%h expected=%h", addr, rdata, expected);
+                errors=errors+1;
+            end
+            @(posedge clk); rready<=0;
+        end
+    endtask
+
+    initial begin
+        awaddr=0; wdata=0; araddr=0; wstrb=0;
+        awvalid=0; wvalid=0; bready=0; arvalid=0; rready=0;
+        repeat(4) @(posedge clk); rst<=0;
+        axi_read(32'hffff0000, 32'h3456, 32'hffff);
+        axi_write(32'hffff1000, 32'ha55a); axi_read(32'hffff1000, 32'ha55a, 32'hffff);
+        axi_write(32'hffff2000, 32'h1234abcd); axi_read(32'hffff2000, 32'h1234abcd, 32'hffffffff);
+        axi_read(32'hffff3008, 32'h4, 32'hc);
+        axi_write(32'hffff3004, 32'h0000005a);
+        repeat(5000) @(posedge clk);
+        axi_read(32'hffff3008, 32'h5, 32'h5);
+        axi_read(32'hffff3000, 32'h5a, 32'hff);
+        axi_read(32'hffff4000, 32'h0, 32'h0);
+        if (DUT.timer == 0) begin
+            $display("Timer did not advance");
+            errors=errors+1;
+        end
+        if (errors==0) $display("MMIO_TEST_RESULT=PASS");
+        else $display("MMIO_TEST_RESULT=FAIL errors=%0d", errors);
+        $finish;
+    end
+endmodule
