@@ -18,7 +18,8 @@ export RISCV_OBJCOPY ?= $(CROSS_PREFIX)objcopy -O verilog
 export RISCV_READELF ?= $(CROSS_PREFIX)readelf -s
 #--
 coremark: | $(bld_dir)
-	-$(MAKE) -C $(tst_dir)/coremark ARCH=$(ARCH)
+	$(MAKE) -C $(tst_dir)/coremark ARCH=$(ARCH) \
+		inc_dir=../common bld_dir=../../build VITIS_WSL=$(VITIS_WSL)
 
 	@echo "memory_initialization_radix=16;\nmemory_initialization_vector=" > main.coe
 	@cat $(bld_dir)/coremark.hex >> main.coe

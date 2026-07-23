@@ -1,4 +1,5 @@
 #!/bin/sh
+set -e
 
 # main=$1
 main=$(grep -l "main[[:space:]]*(" *.c 2>/dev/null)

@@ -1,4 +1,5 @@
 #!/bin/sh
+set -e
 
 RISCV_PREFIX=${RISCV_PREFIX:-riscv32-unknown-elf}
 RISCV_EXE_SUFFIX=${RISCV_EXE_SUFFIX:-}

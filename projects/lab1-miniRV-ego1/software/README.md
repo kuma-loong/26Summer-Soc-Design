@@ -18,6 +18,25 @@ RISCV_EXE_SUFFIX=.exe \
 sh compile.sh
 ```
 
+CoreMark 使用原生 Linux 工具链时执行：
+
+```sh
+cd c_test/4_coremark
+make coremark ARCH=im ABI=ilp32
+```
+
+若在 WSL 中调用 Vitis 2023.2 的 Windows 工具链，需要启用路径转换：
+
+```sh
+VITIS_HOME=/mnt/d/Tools/vivado/Xilinx/Vitis/2023.2
+p="$VITIS_HOME/gnu/riscv/nt/riscv64-unknown-elf/bin/riscv64-unknown-elf"
+make coremark ARCH=im ABI=ilp32 VITIS_WSL=1 \
+  RISCV_GCC="$p-gcc.exe" \
+  RISCV_OBJDUMP="$p-objdump.exe -D" \
+  RISCV_OBJCOPY="$p-objcopy.exe -O verilog" \
+  RISCV_READELF="$p-readelf.exe -s"
+```
+
 生成的 `main.coe` 可转换为当前 XPM 主存使用的文件：
 
 ```powershell

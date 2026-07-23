@@ -68,7 +68,7 @@ typedef time_l CORE_TICKS;
  #endif
 #endif
 #ifndef COMPILER_FLAGS
- #define COMPILER_FLAGS FLAGS_STR /* "Please put compiler flags here (e.g. -o3)" */
+ #define COMPILER_FLAGS "-O2 -funroll-loops -fpeel-loops -fgcse-sm -fgcse-las"
 #endif
 #ifndef MEM_LOCATION
  /* #define MEM_LOCATION "STACK" */
