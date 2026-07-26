@@ -39,6 +39,18 @@ module soc_mmio_tb;
         end
     endtask
 
+    task axi_write_strobe(input [31:0] addr, input [31:0] data, input [3:0] strobe);
+        begin
+            @(posedge clk); awaddr<=addr; awvalid<=1;
+            while (!awready) @(posedge clk);
+            @(posedge clk); awvalid<=0; wdata<=data; wstrb<=strobe; wvalid<=1;
+            while (!wready) @(posedge clk);
+            @(posedge clk); wvalid<=0; bready<=1;
+            while (!bvalid) @(posedge clk);
+            @(posedge clk); bready<=0;
+        end
+    endtask
+
     task axi_read(input [31:0] addr, input [31:0] expected, input [31:0] mask);
         begin
             @(posedge clk); araddr<=addr; arvalid<=1;
@@ -81,6 +93,18 @@ module soc_mmio_tb;
         axi_read(32'hffff3008, 32'h5, 32'h5);
         axi_write(32'hffff300c, 32'h00000002);
         axi_read(32'hffff3008, 32'h4, 32'h7);
+
+        // Main-memory byte lanes must preserve the untouched bytes.
+        axi_write(32'h00001000, 32'h11223344);
+        axi_read(32'h00001000, 32'h11223344, 32'hffffffff);
+        axi_write_strobe(32'h00001001, 32'h0000aa00, 4'b0010);
+        axi_read(32'h00001000, 32'h1122aa44, 32'hffffffff);
+        axi_write_strobe(32'h00001002, 32'hbbbb0000, 4'b1100);
+        axi_read(32'h00001000, 32'hbbbbaa44, 32'hffffffff);
+        axi_write_strobe(32'h00001000, 32'h000000cc, 4'b0001);
+        axi_write_strobe(32'h00001003, 32'hdd000000, 4'b1000);
+        axi_read(32'h00001000, 32'hddbbaacc, 32'hffffffff);
+
         axi_read(32'hffff4000, 32'h0, 32'h0);
         if (DUT.timer == 0) begin
             $display("Timer did not advance");

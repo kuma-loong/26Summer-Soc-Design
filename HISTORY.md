@@ -2,6 +2,27 @@
 
 本文件按时间倒序记录仓库中的每次工作、验证结果和已知问题。稳定的 Agent 操作规范放在 `AGENTS.md`，不要混入本文件。
 
+## 2026-07-26：修复连续访存时的数据 Cache 握手
+
+### 工作内容
+
+- 将数据 Cache 的 `cpu_ready` 接回流水线核心，只在 Cache 能接受请求时启动 load/store。
+- 在慢访存等待期间锁存读写掩码、有效地址和写数据，避免 MEM/WB 前递源排空后改变仍在 EX 级等待的请求。
+- 要求当前请求已经启动后才接受读/写响应，防止相邻访存误用上一条指令的响应。
+- 扩展 MMIO testbench，覆盖主存四个字节通道的单字节、半字和整字写掩码。
+
+### 验证结果
+
+- 使用实际 `1_formatIO_test` 程序、CPU、I/D Cache、AXI 主机、XPM 主存和 UART 的完整 XSim 成功复现板上故障；修复后输入 `123 x hello` 输出 `Input received: int=123, char='x', string="hello"`，数码管写值为 `0x0000007b`。
+- WSL Basic Trace 全部 45 项通过，输出 `TRACE_SUMMARY passed=45 total=45`。
+- AXI RAM/MMIO XSim 输出 `MMIO_TEST_RESULT=PASS`，包含字节写掩码回归。
+- Vivado 2023.2 对 `cpu_top` 完成独立综合，报告 0 个综合 Error、0 个综合 Critical Warning，并保留 `cpu_core`、I/D Cache 和 AXI 主机实例。
+
+### 已知问题
+
+- 当前 Vivado GUI 仍打开，因此未覆盖原工程的综合/实现结果；下板前必须 Reset Runs 并重新生成 bitstream，旧 bitstream 不包含本次 CPU 修复。
+- 本机独立综合完成后，Vivado 在退出阶段清理其 `.Xil/realtime/tmp` 目录时报文件不存在并返回失败码；综合报告本身明确为 0 Error，此环境清理异常不属于 RTL 失败。
+
 ## 2026-07-26：为板上 UART 增加接收 FIFO
 
 ### 工作内容
