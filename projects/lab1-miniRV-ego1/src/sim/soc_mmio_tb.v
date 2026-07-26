@@ -14,6 +14,7 @@ module soc_mmio_tb;
     wire [31:0] digits;
     wire uart;
     integer errors=0;
+    integer i;
 
     axi_ram #(.WORDS(32768)) DUT (
         .clk(clk), .rst(rst), .switch_i(switches), .led_o(leds),
@@ -60,10 +61,26 @@ module soc_mmio_tb;
         axi_write(32'hffff1000, 32'ha55a); axi_read(32'hffff1000, 32'ha55a, 32'hffff);
         axi_write(32'hffff2000, 32'h1234abcd); axi_read(32'hffff2000, 32'h1234abcd, 32'hffffffff);
         axi_read(32'hffff3008, 32'h4, 32'hc);
-        axi_write(32'hffff3004, 32'h0000005a);
-        repeat(5000) @(posedge clk);
+        // Loop back a burst into the RX FIFO without reading it immediately.
+        // Each byte waits for the transmitter to finish, while the receiver
+        // must preserve all bytes in order.
+        for (i=0; i<12; i=i+1) begin
+            axi_write(32'hffff3004, 32'h00000040+i);
+            repeat(5000) @(posedge clk);
+        end
+        axi_read(32'hffff3008, 32'h5, 32'h7);
+        for (i=0; i<12; i=i+1)
+            axi_read(32'hffff3000, 32'h00000040+i, 32'hff);
+        axi_read(32'hffff3008, 32'h4, 32'h7);
+
+        // Control bit 1 must discard every queued receive byte.
+        for (i=0; i<3; i=i+1) begin
+            axi_write(32'hffff3004, 32'h00000070+i);
+            repeat(5000) @(posedge clk);
+        end
         axi_read(32'hffff3008, 32'h5, 32'h5);
-        axi_read(32'hffff3000, 32'h5a, 32'hff);
+        axi_write(32'hffff300c, 32'h00000002);
+        axi_read(32'hffff3008, 32'h4, 32'h7);
         axi_read(32'hffff4000, 32'h0, 32'h0);
         if (DUT.timer == 0) begin
             $display("Timer did not advance");

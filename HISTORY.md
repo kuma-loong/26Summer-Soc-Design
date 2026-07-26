@@ -2,6 +2,25 @@
 
 本文件按时间倒序记录仓库中的每次工作、验证结果和已知问题。稳定的 Agent 操作规范放在 `AGENTS.md`，不要混入本文件。
 
+## 2026-07-26：为板上 UART 增加接收 FIFO
+
+### 工作内容
+
+- 将 UART 的单字节 RX 缓冲替换为 16 字节硬件 FIFO，保持课程软件使用的 AXI UartLite 寄存器地址和状态位定义不变。
+- 支持接收数据保序排队、读取 RX 寄存器逐字节弹出、满/非空状态指示，以及控制寄存器位 1 清空全部接收数据。
+- 扩展 MMIO 回环 testbench，覆盖 12 字节连续接收、按序读回和 RX FIFO 清空。
+
+### 验证结果
+
+- 独立 UART XSim 覆盖 12 字节保序、16 字节满状态、满时丢弃额外字节、完整排空和控制寄存器清空，输出 `UART_FIFO_TEST_RESULT=PASS`。
+- 独立 AXI RAM/MMIO XSim 输出 `MMIO_TEST_RESULT=PASS`。
+- Vivado 2023.2 对 `uart_mmio` 独立综合成功，16×8 位 FIFO 映射到分布式 RAM，输出 `UART_SYNTH_RESULT=PASS`。
+
+### 已知问题
+
+- 当前 Vivado GUI/XSim 会话仍占用工程的 `simulate.log`，因此本次未在原工程运行完整 bitstream；下板前需关闭该会话后重新综合、实现并检查时序。
+- FIFO 满且软件来不及读取时会丢弃最新到达的字节；当前四位状态接口没有额外的溢出标志。
+
 ## 2026-07-23：完成实验二任务 B AXI Cache SoC
 
 ### 工作内容
