@@ -47,6 +47,7 @@ module cpu_top(
     wire [31:0] cpu2dc_wdata;
     wire        dc2cpu_wresp;
     wire        ic2cpu_ready;
+    wire        dc2cpu_ready;
 
     wire        ic2axi_rreq;
     wire [31:0] ic2axi_addr;
@@ -81,6 +82,7 @@ module cpu_top(
         // Data Access Interface
         .daccess_ren    (cpu2dc_ren),
         .daccess_addr   (cpu2dc_addr),
+        .daccess_ready  (dc2cpu_ready),
         .daccess_rvalid (dc2cpu_valid),
         .daccess_rdata  (dc2cpu_rdata),
         .daccess_wen    (cpu2dc_wen),
@@ -120,7 +122,7 @@ module cpu_top(
         .cpu_addr       (cpu2dc_addr),
         .cpu_wen        (cpu2dc_wen),
         .cpu_wdata      (cpu2dc_wdata),
-        .cpu_ready      (),
+        .cpu_ready      (dc2cpu_ready),
         .cpu_rvalid     (dc2cpu_valid),
         .cpu_rdata      (dc2cpu_rdata),
         .cpu_wresp      (dc2cpu_wresp),

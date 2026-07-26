@@ -2,6 +2,64 @@
 
 本文件按时间倒序记录仓库中的每次工作、验证结果和已知问题。稳定的 Agent 操作规范放在 `AGENTS.md`，不要混入本文件。
 
+## 2026-07-26：补充 Trace 与四项下板测试操作文档
+
+### 工作内容
+
+- 新增面向当前 miniRV AXI SoC 的 Trace 使用规范，覆盖 WSL 环境、RTL 复制要求、单项/批量命令、45 项验收基线、波形与反汇编调试流程。
+- 新增 UART、FormatIO、Sort 和 CoreMark 四项下板测试指南，统一记录 COE 转换、强制重建 bitstream、串口设置、输入示例和 PASS/FAIL 标准。
+- 将两篇指南加入 MkDocs 的 Trace 与实验二 B 导航。
+
+### 验证结果
+
+- 两篇文档的本地相对链接检查通过，输出 `DOC_LINK_CHECK=PASS`。
+- `git diff --check` 通过，未发现空白或补丁格式问题。
+- 文档内容已按真实下板结果校准：FormatIO 的十进制 123 显示为十六进制 `7b`；CoreMark 使用本次有效结果 `crcfinal=0x65c5` 和 `Correct operation validated.` 作为参考。
+
+### 已知问题
+
+- 当前 Windows Python 环境未安装 `mkdocs`，因此未执行完整站点渲染；依赖版本已记录在根目录 `requirements.txt`，安装后可运行 `python -m mkdocs build`。
+
+## 2026-07-26：修复连续访存时的数据 Cache 握手
+
+### 工作内容
+
+- 将数据 Cache 的 `cpu_ready` 接回流水线核心，只在 Cache 能接受请求时启动 load/store。
+- 在慢访存等待期间锁存读写掩码、有效地址和写数据，避免 MEM/WB 前递源排空后改变仍在 EX 级等待的请求。
+- 要求当前请求已经启动后才接受读/写响应，防止相邻访存误用上一条指令的响应。
+- 扩展 MMIO testbench，覆盖主存四个字节通道的单字节、半字和整字写掩码。
+
+### 验证结果
+
+- 使用实际 `1_formatIO_test` 程序、CPU、I/D Cache、AXI 主机、XPM 主存和 UART 的完整 XSim 成功复现板上故障；修复后输入 `123 x hello` 输出 `Input received: int=123, char='x', string="hello"`，数码管写值为 `0x0000007b`。
+- WSL Basic Trace 全部 45 项通过，输出 `TRACE_SUMMARY passed=45 total=45`。
+- AXI RAM/MMIO XSim 输出 `MMIO_TEST_RESULT=PASS`，包含字节写掩码回归。
+- Vivado 2023.2 对 `cpu_top` 完成独立综合，报告 0 个综合 Error、0 个综合 Critical Warning，并保留 `cpu_core`、I/D Cache 和 AXI 主机实例。
+
+### 已知问题
+
+- 当前 Vivado GUI 仍打开，因此未覆盖原工程的综合/实现结果；下板前必须 Reset Runs 并重新生成 bitstream，旧 bitstream 不包含本次 CPU 修复。
+- 本机独立综合完成后，Vivado 在退出阶段清理其 `.Xil/realtime/tmp` 目录时报文件不存在并返回失败码；综合报告本身明确为 0 Error，此环境清理异常不属于 RTL 失败。
+
+## 2026-07-26：为板上 UART 增加接收 FIFO
+
+### 工作内容
+
+- 将 UART 的单字节 RX 缓冲替换为 16 字节硬件 FIFO，保持课程软件使用的 AXI UartLite 寄存器地址和状态位定义不变。
+- 支持接收数据保序排队、读取 RX 寄存器逐字节弹出、满/非空状态指示，以及控制寄存器位 1 清空全部接收数据。
+- 扩展 MMIO 回环 testbench，覆盖 12 字节连续接收、按序读回和 RX FIFO 清空。
+
+### 验证结果
+
+- 独立 UART XSim 覆盖 12 字节保序、16 字节满状态、满时丢弃额外字节、完整排空和控制寄存器清空，输出 `UART_FIFO_TEST_RESULT=PASS`。
+- 独立 AXI RAM/MMIO XSim 输出 `MMIO_TEST_RESULT=PASS`。
+- Vivado 2023.2 对 `uart_mmio` 独立综合成功，16×8 位 FIFO 映射到分布式 RAM，输出 `UART_SYNTH_RESULT=PASS`。
+
+### 已知问题
+
+- 当前 Vivado GUI/XSim 会话仍占用工程的 `simulate.log`，因此本次未在原工程运行完整 bitstream；下板前需关闭该会话后重新综合、实现并检查时序。
+- FIFO 满且软件来不及读取时会丢弃最新到达的字节；当前四位状态接口没有额外的溢出标志。
+
 ## 2026-07-23：完成实验二任务 B AXI Cache SoC
 
 ### 工作内容

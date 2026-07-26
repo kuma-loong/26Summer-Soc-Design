@@ -20,6 +20,7 @@ module cpu_core(
     // Data Access Interface
     output reg  [ 3:0]  daccess_ren,
     output reg  [31:0]  daccess_addr,
+    input  wire         daccess_ready,
     input  wire         daccess_rvalid,
     input  wire [31:0]  daccess_rdata,
     output reg  [ 3:0]  daccess_wen,
@@ -173,7 +174,9 @@ module cpu_core(
     wire [31:0] mem_req_addr;
     wire [ 3:0] mem_req_wen;
     wire [31:0] mem_req_wdata;
+    reg         memory_prepared;
     reg         memory_started;
+    reg  [ 3:0] memory_read_enable;
     reg  [31:0] memory_addr;
     reg  [ 3:0] memory_write_enable;
     reg  [31:0] memory_write_data;
@@ -193,13 +196,18 @@ module cpu_core(
     MEXT U_MEM_EXT (
         .op         (ex_ram_rop),
         .din        (daccess_rdata),
-        .byte_offs  (memory_started ? memory_addr[1:0] : ex_alu_c[1:0]),
+        .byte_offs  (memory_prepared ? memory_addr[1:0] : ex_alu_c[1:0]),
         .ext        (load_result)
     );
 
     wire memory_request_valid = (|(mem_req_ren | mem_req_wen));
-    wire memory_misaligned = ex_is_memory & !memory_request_valid;
-    wire memory_done = ex_is_load ? daccess_rvalid : daccess_wresp;
+    wire memory_misaligned = ex_is_memory & !memory_prepared &
+                             !memory_request_valid;
+    // A response pulse from the preceding memory instruction can still be
+    // visible when the next load/store first enters EX.  Do not let that stale
+    // pulse complete a request which has not been launched yet.
+    wire memory_done = memory_started &&
+                       (ex_is_load ? daccess_rvalid : daccess_wresp);
     wire mul_div_done = mul_div_started & !ex_mul_div_busy;
 
     // A slow EX operation holds itself and all younger instructions. Older
@@ -236,12 +244,12 @@ module cpu_core(
     // for the corresponding read-valid or write-response indication.
     always @(*) begin
         daccess_ren   = 4'h0;
-        daccess_addr  = mem_req_addr;
+        daccess_addr  = memory_prepared ? memory_addr : mem_req_addr;
         daccess_wen   = 4'h0;
-        daccess_wdata = mem_req_wdata;
-        if (ex_valid && ex_is_memory && !memory_started) begin
-            daccess_ren = mem_req_ren;
-            daccess_wen = mem_req_wen;
+        daccess_wdata = memory_prepared ? memory_write_data : mem_req_wdata;
+        if (ex_valid && ex_is_memory && !memory_started && daccess_ready) begin
+            daccess_ren = memory_prepared ? memory_read_enable : mem_req_ren;
+            daccess_wen = memory_prepared ? memory_write_enable : mem_req_wen;
         end
     end
 
@@ -285,7 +293,9 @@ module cpu_core(
             wb_rd              <= 5'h0;
             wb_rf_we           <= 1'b0;
             wb_result          <= 32'h0;
+            memory_prepared    <= 1'b0;
             memory_started     <= 1'b0;
+            memory_read_enable <= 4'h0;
             memory_addr        <= 32'h0;
             memory_write_enable <= 4'h0;
             memory_write_data  <= 32'h0;
@@ -329,12 +339,18 @@ module cpu_core(
                     id_pc    <= request_pc;
                     id_inst  <= ifetch_inst;
                 end
-                if (ex_is_memory && !memory_started) begin
-                    memory_started <= 1'b1;
+                // Keep the effective address and store data stable while the
+                // data cache is finishing an older request.  Forwarding
+                // sources in MEM/WB are allowed to drain during this stall.
+                if (ex_is_memory && !memory_prepared) begin
+                    memory_prepared <= 1'b1;
+                    memory_read_enable <= mem_req_ren;
                     memory_addr <= mem_req_addr;
                     memory_write_enable <= mem_req_wen;
                     memory_write_data <= mem_req_wdata;
                 end
+                if (ex_is_memory && !memory_started && daccess_ready)
+                    memory_started <= 1'b1;
                 if (ex_mul_div && !mul_div_started)
                     mul_div_started <= 1'b1;
                 if (ex_mul_div && mul_div_done && !mul_div_finished) begin
@@ -352,6 +368,7 @@ module cpu_core(
                 mem_rf_we  <= ex_rf_we & !memory_misaligned;
                 mem_result <= ex_final_result;
 
+                memory_prepared <= 1'b0;
                 memory_started  <= 1'b0;
                 mul_div_started <= 1'b0;
                 mul_div_finished <= 1'b0;

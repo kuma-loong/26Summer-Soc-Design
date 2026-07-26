@@ -14,6 +14,7 @@ module soc_mmio_tb;
     wire [31:0] digits;
     wire uart;
     integer errors=0;
+    integer i;
 
     axi_ram #(.WORDS(32768)) DUT (
         .clk(clk), .rst(rst), .switch_i(switches), .led_o(leds),
@@ -31,6 +32,18 @@ module soc_mmio_tb;
             @(posedge clk); awaddr<=addr; awvalid<=1;
             while (!awready) @(posedge clk);
             @(posedge clk); awvalid<=0; wdata<=data; wstrb<=4'hf; wvalid<=1;
+            while (!wready) @(posedge clk);
+            @(posedge clk); wvalid<=0; bready<=1;
+            while (!bvalid) @(posedge clk);
+            @(posedge clk); bready<=0;
+        end
+    endtask
+
+    task axi_write_strobe(input [31:0] addr, input [31:0] data, input [3:0] strobe);
+        begin
+            @(posedge clk); awaddr<=addr; awvalid<=1;
+            while (!awready) @(posedge clk);
+            @(posedge clk); awvalid<=0; wdata<=data; wstrb<=strobe; wvalid<=1;
             while (!wready) @(posedge clk);
             @(posedge clk); wvalid<=0; bready<=1;
             while (!bvalid) @(posedge clk);
@@ -60,10 +73,38 @@ module soc_mmio_tb;
         axi_write(32'hffff1000, 32'ha55a); axi_read(32'hffff1000, 32'ha55a, 32'hffff);
         axi_write(32'hffff2000, 32'h1234abcd); axi_read(32'hffff2000, 32'h1234abcd, 32'hffffffff);
         axi_read(32'hffff3008, 32'h4, 32'hc);
-        axi_write(32'hffff3004, 32'h0000005a);
-        repeat(5000) @(posedge clk);
+        // Loop back a burst into the RX FIFO without reading it immediately.
+        // Each byte waits for the transmitter to finish, while the receiver
+        // must preserve all bytes in order.
+        for (i=0; i<12; i=i+1) begin
+            axi_write(32'hffff3004, 32'h00000040+i);
+            repeat(5000) @(posedge clk);
+        end
+        axi_read(32'hffff3008, 32'h5, 32'h7);
+        for (i=0; i<12; i=i+1)
+            axi_read(32'hffff3000, 32'h00000040+i, 32'hff);
+        axi_read(32'hffff3008, 32'h4, 32'h7);
+
+        // Control bit 1 must discard every queued receive byte.
+        for (i=0; i<3; i=i+1) begin
+            axi_write(32'hffff3004, 32'h00000070+i);
+            repeat(5000) @(posedge clk);
+        end
         axi_read(32'hffff3008, 32'h5, 32'h5);
-        axi_read(32'hffff3000, 32'h5a, 32'hff);
+        axi_write(32'hffff300c, 32'h00000002);
+        axi_read(32'hffff3008, 32'h4, 32'h7);
+
+        // Main-memory byte lanes must preserve the untouched bytes.
+        axi_write(32'h00001000, 32'h11223344);
+        axi_read(32'h00001000, 32'h11223344, 32'hffffffff);
+        axi_write_strobe(32'h00001001, 32'h0000aa00, 4'b0010);
+        axi_read(32'h00001000, 32'h1122aa44, 32'hffffffff);
+        axi_write_strobe(32'h00001002, 32'hbbbb0000, 4'b1100);
+        axi_read(32'h00001000, 32'hbbbbaa44, 32'hffffffff);
+        axi_write_strobe(32'h00001000, 32'h000000cc, 4'b0001);
+        axi_write_strobe(32'h00001003, 32'hdd000000, 4'b1000);
+        axi_read(32'h00001000, 32'hddbbaacc, 32'hffffffff);
+
         axi_read(32'hffff4000, 32'h0, 32'h0);
         if (DUT.timer == 0) begin
             $display("Timer did not advance");
