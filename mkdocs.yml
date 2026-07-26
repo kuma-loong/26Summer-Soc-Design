@@ -117,8 +117,10 @@ nav:
       - I/O接口编程: lab2-B/5-ioupg.md
       - I/O接口电路实现: lab2-B/6-ioitf_impl.md
       - LLAMA2推理测试: lab2-B/7-llama.md
+      - 四个SoC下板测试: lab2-B/8-board-tests.md
   - Trace测试说明:
     - 测试框架说明: trace/trace.md
+    - 使用规范与命令: trace/usage-rules.md
     - 附录:
       - A. 远程平台使用指南: trace/remote_env.md
       - B. 虚拟机使用指南: trace/vm.md

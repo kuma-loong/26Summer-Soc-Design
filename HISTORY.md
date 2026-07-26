@@ -2,6 +2,24 @@
 
 本文件按时间倒序记录仓库中的每次工作、验证结果和已知问题。稳定的 Agent 操作规范放在 `AGENTS.md`，不要混入本文件。
 
+## 2026-07-26：补充 Trace 与四项下板测试操作文档
+
+### 工作内容
+
+- 新增面向当前 miniRV AXI SoC 的 Trace 使用规范，覆盖 WSL 环境、RTL 复制要求、单项/批量命令、45 项验收基线、波形与反汇编调试流程。
+- 新增 UART、FormatIO、Sort 和 CoreMark 四项下板测试指南，统一记录 COE 转换、强制重建 bitstream、串口设置、输入示例和 PASS/FAIL 标准。
+- 将两篇指南加入 MkDocs 的 Trace 与实验二 B 导航。
+
+### 验证结果
+
+- 两篇文档的本地相对链接检查通过，输出 `DOC_LINK_CHECK=PASS`。
+- `git diff --check` 通过，未发现空白或补丁格式问题。
+- 文档内容已按真实下板结果校准：FormatIO 的十进制 123 显示为十六进制 `7b`；CoreMark 使用本次有效结果 `crcfinal=0x65c5` 和 `Correct operation validated.` 作为参考。
+
+### 已知问题
+
+- 当前 Windows Python 环境未安装 `mkdocs`，因此未执行完整站点渲染；依赖版本已记录在根目录 `requirements.txt`，安装后可运行 `python -m mkdocs build`。
+
 ## 2026-07-26：修复连续访存时的数据 Cache 握手
 
 ### 工作内容
